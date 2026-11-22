@@ -308,9 +308,8 @@
     // ΣM em torno do apoio de 2º gênero (ou do 1º apoio)
     const sp0 = (model.supports.find((x) => x.type === 'pin' || x.type === 'fixed') || model.supports[0]);
     const O = model.nodes[sp0.n];
-    const momTerm = (x, y, Fx, Fy) => -((x - O.x) * Fy - (y - O.y) * Fx); // horário +
     const mt = (P, x, y, Fx, Fy, txt) => {
-      const m = -((x - P.x) * Fy - (y - P.y) * Fx);
+      const m = (x - P.x) * Fy - (y - P.y) * Fx; // anti-horário +
       if (Math.abs(m) < 1e-9) return null;
       const arm = Math.abs(Fx) > 0 ? Math.abs(y - P.y) : Math.abs(x - P.x);
       return { sign: Math.sign(m), txt: txt + ' × ' + F(arm) };
@@ -320,7 +319,7 @@
       U.forEach((u) => {
         if (nodeSet && !nodeSet.has(u.n)) return;
         const nd = model.nodes[u.n];
-        if (u.comp === 'm') { str += term(-1, u.sym, fst); fst = false; return; }
+        if (u.comp === 'm') { str += term(1, u.sym, fst); fst = false; return; }
         const t = mt(P, nd.x, nd.y, u.comp === 'x' ? 1 : 0, u.comp === 'y' ? 1 : 0, u.sym);
         if (t) { str += term(t.sign, t.txt, fst); fst = false; }
       });
@@ -332,11 +331,11 @@
         const t = mt(P, l.x, l.y, l.Fx, l.Fy, l.txt);
         if (t) { str += term(t.sign, t.txt, fst); fst = false; }
       });
-      (model.loads || []).forEach((l) => { if (l.M && (!nodeSet || nodeSet.has(l.n))) { str += term(-Math.sign(l.M), F(l.M), fst); fst = false; } });
+      (model.loads || []).forEach((l) => { if (l.M && (!nodeSet || nodeSet.has(l.n))) { str += term(Math.sign(l.M), F(l.M), fst); fst = false; } });
       if (!str) str = '0';
       out.push({ title, eq: str + ' = 0' });
     };
-    buildM(O, null, null, 'ΣM<sub>' + RM.nodeName(model, sp0.n) + '</sub> = 0 (horário +)');
+    buildM(O, null, null, 'ΣM<sub>' + RM.nodeName(model, sp0.n) + '</sub> = 0 (anti-horário +)');
     (model.hinges || []).forEach((h) => {
       const comps = sideOfHinge(model, h);
       // escolhe o lado com menos incógnitas (mas com pelo menos uma)
@@ -346,7 +345,7 @@
         if (nU > 0 && nU < bestN) { best = c; bestN = nU; }
       });
       if (!best) return;
-      buildM(model.nodes[h], best.nodes, best.members, 'ΣM<sub>' + RM.nodeName(model, h) + '</sub> = 0 (rótula: só o lado ' + Array.from(best.nodes).map((n) => RM.nodeName(model, n)).sort().join('') + ', horário +)');
+      buildM(model.nodes[h], best.nodes, best.members, 'ΣM<sub>' + RM.nodeName(model, h) + '</sub> = 0 (rótula: só o lado ' + Array.from(best.nodes).map((n) => RM.nodeName(model, n)).sort().join('') + ', anti-horário +)');
     });
     const res = U.map((u) => {
       const v = rx(u);
