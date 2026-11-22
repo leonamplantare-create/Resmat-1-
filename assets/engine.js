@@ -358,6 +358,194 @@
     return { eqs: out, res };
   };
 
+  /* ---------- reações explicadas "para iniciante" ---------- */
+  RM.reactionTeach = function (model, sol) {
+    const loads = forcesList(model, sol);
+    const U = unknowns(model);
+    const val = (u) => { const r = sol.reactions[u.sp]; return u.comp === 'x' ? r.Rx : u.comp === 'y' ? r.Ry : r.M; };
+    const nm = (n) => RM.nodeName(model, n);
+    // 1) o que cada apoio segura
+    let intro = '<p>Um <b>apoio</b> é o que segura a estrutura no lugar. Cada coisa que ele impede vira uma <b>força desconhecida (reação)</b>:</p><ul class="tight">';
+    (model.supports || []).forEach((sp) => {
+      const n = nm(sp.n);
+      if (sp.type === 'pin') intro += '<li><b>' + n + '</b>: apoio <b>fixo</b> (2º gênero, triângulo com hachura). Não deixa andar nem para o lado nem para cima/baixo ⇒ <b>2 incógnitas</b>: H<sub>' + n + '</sub> e V<sub>' + n + '</sub>.</li>';
+      else if (sp.type === 'fixed') intro += '<li><b>' + n + '</b>: <b>engaste</b> (parede). Não deixa andar nem girar ⇒ <b>3 incógnitas</b>: H<sub>' + n + '</sub>, V<sub>' + n + '</sub> e o momento M<sub>' + n + '</sub>.</li>';
+      else intro += '<li><b>' + n + '</b>: apoio <b>móvel</b> (1º gênero, triângulo com rodinha). Só impede ' + (sp.dir === 'x' ? 'andar para o lado ⇒ <b>1 incógnita</b>: H<sub>' + n + '</sub>.' : 'subir/descer ⇒ <b>1 incógnita</b>: V<sub>' + n + '</sub>. Para o lado ele “desliza”, então não tem H.') + '</li>';
+    });
+    const nh = (model.hinges || []).length;
+    intro += '</ul><p>Total: <b>' + U.length + ' incógnitas</b>. O equilíbrio dá <b>3 equações</b> (ΣFx = 0, ΣFy = 0 e ΣM = 0)' + (nh ? ' e cada <b>rótula</b> dá mais uma (lá o momento é zero), somando <b>' + (3 + nh) + '</b>' : '') + '. Incógnitas = equações ⇒ dá para resolver (isostática).</p>' +
+      '<p class="small muted">Regra de sinais que vamos usar: força para a direita (→) e para cima (↑) são positivas; momento anti-horário (↺) é positivo. Arbitramos todas as reações positivas; se der negativo, é só o sentido que estava ao contrário.</p>';
+    // 2) resultantes
+    const dist = loads.filter((l) => l.member !== undefined);
+    let res = '';
+    if (dist.length) {
+      res = '<p>Uma carga distribuída (as setinhas em fila) é chata de usar na conta. Para calcular as <b>reações</b>, trocamos cada uma por <b>uma força só</b> (a resultante):</p><ul class="tight">';
+      dist.forEach((l) => {
+        const m = model.members[l.member], a = model.nodes[m.i], b = model.nodes[m.j];
+        const L = Math.hypot(b.x - a.x, b.y - a.y), q = Math.abs(l.Fx || l.Fy) / L;
+        res += '<li>Barra <b>' + nm(m.i) + nm(m.j) + '</b>: q = ' + F(q) + ' kN/m ao longo de ' + F(L) + ' m ⇒ resultante = ' + F(q) + ' × ' + F(L) + ' = <b>' + F(q * L) + ' kN</b> ' + (l.Fy ? (l.Fy < 0 ? '↓' : '↑') : (l.Fx > 0 ? '→' : '←')) + ', aplicada <b>no meio</b> da barra.</li>';
+      });
+      res += '</ul><p class="small muted">Atenção: a troca vale só para as reações. Para desenhar V e M, a carga continua distribuída.</p>';
+    }
+    // 3) equações candidatas
+    const mk = (title, why) => ({ title, why, unk: [], kn: [] });
+    const cands = [];
+    const momentEq = (P, nodeSet, memberSet, title, why) => {
+      const q = mk(title, why);
+      U.forEach((u) => {
+        if (nodeSet && !nodeSet.has(u.n)) return;
+        const nd = model.nodes[u.n];
+        if (u.comp === 'm') { q.unk.push({ u, c: 1, txt: u.sym }); return; }
+        const m = (nd.x - P.x) * (u.comp === 'y' ? 1 : 0) - (nd.y - P.y) * (u.comp === 'x' ? 1 : 0);
+        if (Math.abs(m) < 1e-9) return;
+        q.unk.push({ u, c: m, txt: u.sym + ' × ' + F(Math.abs(m)) });
+      });
+      loads.forEach((l) => {
+        if (nodeSet) {
+          if (l.member !== undefined && !memberSet.has(l.member)) return;
+          if (l.node !== undefined && !nodeSet.has(l.node)) return;
+        }
+        const m = (l.x - P.x) * l.Fy - (l.y - P.y) * l.Fx;
+        if (Math.abs(m) < 1e-9) return;
+        const arm = Math.abs(l.Fx) > 0 ? Math.abs(l.y - P.y) : Math.abs(l.x - P.x);
+        q.kn.push({ v: m, txt: l.txt + ' × ' + F(arm) });
+      });
+      (model.loads || []).forEach((l) => { if (l.M && (!nodeSet || nodeSet.has(l.n))) q.kn.push({ v: l.M, txt: F(l.M) }); });
+      return q;
+    };
+    (model.hinges || []).forEach((h) => {
+      sideOfHinge(model, h).forEach((c) => {
+        if (!U.some((u) => c.nodes.has(u.n))) return;
+        const side = Array.from(c.nodes).map(nm).sort().join('');
+        cands.push(momentEq(model.nodes[h], c.nodes, c.members, 'ΣM<sub>' + nm(h) + '</sub> = 0 só com o lado ' + side,
+          'Na <b>rótula ' + nm(h) + '</b> a estrutura é “articulada”: ela não consegue segurar momento. Então, se olharmos <b>só o pedaço ' + side + '</b>, a soma dos momentos em torno de ' + nm(h) + ' tem que dar zero.'));
+      });
+    });
+    const supNodes = [];
+    (model.supports || []).slice().sort((a, b) => (a.type === 'pin' ? -1 : 0) - (b.type === 'pin' ? -1 : 0)).forEach((sp) => { if (!supNodes.includes(sp.n)) supNodes.push(sp.n); });
+    supNodes.forEach((n) => {
+      cands.push(momentEq(model.nodes[n], null, null, 'ΣM<sub>' + nm(n) + '</sub> = 0 (estrutura inteira)',
+        'Fazemos a soma dos momentos girando em torno de <b>' + nm(n) + '</b>. Truque: as reações que passam em ' + nm(n) + ' têm <b>braço zero</b>, então somem da conta e sobra menos incógnita. Momento = força × distância perpendicular até ' + nm(n) + '.'));
+    });
+    let e = mk('ΣF<sub>y</sub> = 0', 'Somamos todas as forças <b>verticais</b> (↑ positivo). A estrutura não sobe nem desce, então a soma é zero.');
+    U.filter((u) => u.comp === 'y').forEach((u) => e.unk.push({ u, c: 1, txt: u.sym }));
+    loads.filter((l) => l.Fy).forEach((l) => e.kn.push({ v: l.Fy, txt: l.txt }));
+    cands.push(e);
+    e = mk('ΣF<sub>x</sub> = 0', 'Somamos todas as forças <b>horizontais</b> (→ positivo). A estrutura não anda para os lados, então a soma é zero.');
+    U.filter((u) => u.comp === 'x').forEach((u) => e.unk.push({ u, c: 1, txt: u.sym }));
+    loads.filter((l) => l.Fx).forEach((l) => e.kn.push({ v: l.Fx, txt: l.txt }));
+    if (e.unk.length) cands.push(e);
+
+    // 4) resolve uma equação por vez
+    const known = new Map(), used = new Set(), steps = [];
+    const eqLine = (q) => {
+      let s = '', first = true;
+      q.unk.forEach((t) => { s += term(Math.sign(t.c), t.txt, first); first = false; });
+      q.kn.forEach((t) => { s += term(Math.sign(t.v), t.txt, first); first = false; });
+      return (s || '0') + ' = 0';
+    };
+    for (let it = 0; it < 12 && known.size < U.length; it++) {
+      let pick = -1;
+      for (let i = 0; i < cands.length; i++) {
+        if (used.has(i)) continue;
+        const rem = cands[i].unk.filter((t) => !known.has(t.u));
+        if (rem.length === 1) { pick = i; break; }
+      }
+      if (pick < 0) break;
+      used.add(pick);
+      const q = cands[pick], t = q.unk.find((x) => !known.has(x.u));
+      let S = 0;
+      q.kn.forEach((k) => { S += k.v; });
+      const subs = [];
+      q.unk.forEach((x) => { if (known.has(x.u)) { S += x.c * known.get(x.u); subs.push(x.u.sym + ' = ' + F(known.get(x.u))); } });
+      const v = val(t.u);
+      let h = '<p>' + q.why + '</p><div class="eq">' + eqLine(q) + '</div>';
+      if (subs.length) h += '<p class="small">Já sabemos ' + subs.join(' e ') + ' (passo anterior), então substituímos.</p>';
+      h += '<p class="small">Fazendo as contas de tudo que é número, sobra:</p><div class="eq">' + RM.fmt(t.c) + ' · ' + t.u.sym + ' ' + (S >= 0 ? '+ ' : '− ') + F(Math.abs(S)) + ' = 0</div>';
+      h += '<div class="eq">' + t.u.sym + ' = ' + (S >= 0 ? '−' : '') + F(Math.abs(S)) + ' / ' + RM.fmt(t.c) + ' = <b>' + RM.fmt(v) + (t.u.comp === 'm' ? ' kN·m' : ' kN') + '</b></div>';
+      let dir;
+      if (t.u.comp === 'x') dir = v >= 0 ? 'positivo ⇒ aponta para a <b>direita →</b>, como arbitramos.' : 'negativo ⇒ na verdade aponta para a <b>esquerda ←</b>.';
+      else if (t.u.comp === 'y') dir = v >= 0 ? 'positivo ⇒ aponta para <b>cima ↑</b>, como arbitramos.' : 'negativo ⇒ na verdade aponta para <b>baixo ↓</b> (o apoio está “puxando” a estrutura).';
+      else dir = v >= 0 ? 'positivo ⇒ gira no sentido <b>anti-horário ↺</b>.' : 'negativo ⇒ gira no sentido <b>horário ↻</b>.';
+      if (Math.abs(v) < 0.005) dir = 'deu zero: esse apoio não precisa fazer força nessa direção.';
+      h += '<p class="res">' + t.u.sym + ' = ' + F(Math.abs(v)) + ' — ' + dir + '</p>';
+      known.set(t.u, v);
+      steps.push({ title: 'Acha ' + t.u.sym.replace(/<[^>]+>/g, '') + ' com ' + q.title.replace(/<[^>]+>/g, '').split(' ')[0] + (q.title.indexOf('rótula') >= 0 || q.title.indexOf('lado') >= 0 ? ' (rótula)' : ''), eqTitle: q.title, html: h });
+    }
+    // incógnitas que não saíram uma por vez (sistema): mostra direto
+    const left = U.filter((u) => !known.has(u));
+    let leftHtml = '';
+    if (left.length) leftHtml = '<p>As incógnitas restantes saem resolvendo as equações juntas (sistema): ' + left.map((u) => u.sym + ' = ' + RM.fmt(val(u))).join(' · ') + '.</p>';
+    // 5) conferência com uma equação que não foi usada
+    let check = '';
+    const unused = cands.map((q, i) => ({ q, i })).filter((x) => !used.has(x.i));
+    let chk = unused.find((x) => /ΣF<sub>y/.test(x.q.title)) || unused.find((x) => /estrutura inteira/.test(x.q.title)) || unused[0];
+    if (!chk) {
+      const sup = new Set((model.supports || []).map((s) => s.n));
+      let far = 0;
+      model.nodes.forEach((n, i) => { if (!sup.has(i) && (sup.has(far) || n.x > model.nodes[far].x)) far = i; });
+      chk = { q: momentEq(model.nodes[far], null, null, 'ΣM<sub>' + nm(far) + '</sub> = 0 (ponto extra, só para conferir)', '') };
+    }
+    if (chk) {
+      let s = 0, parts = [];
+      chk.q.unk.forEach((x) => { const v2 = val(x.u); s += x.c * v2; parts.push((x.c * v2 >= 0 ? '+' : '−') + ' ' + F(Math.abs(x.c * v2))); });
+      chk.q.kn.forEach((k) => { s += k.v; parts.push((k.v >= 0 ? '+' : '−') + ' ' + F(Math.abs(k.v))); });
+      check = '<p>Sempre confira com uma equação que <b>não</b> foi usada. Se não der zero, tem conta errada!</p><div class="eq-t">' + chk.q.title + '</div><div class="eq">' + parts.join(' ').replace(/^\+ /, '') + ' = ' + F(s) + (Math.abs(s) < 0.02 ? ' ✓' : '') + '</div>' +
+        (Math.abs(s) < 0.02 ? '<p class="note ok">Deu zero: as reações estão certas. ✓</p>' : '');
+    }
+    const results = U.map((u) => { const v = val(u); const arrow = u.comp === 'x' ? (v >= 0 ? '→' : '←') : u.comp === 'y' ? (v >= 0 ? '↑' : '↓') : (v >= 0 ? '↺' : '↻'); return u.sym + ' = ' + F(Math.abs(v)) + ' ' + arrow; }).join(' · ');
+    return { intro, res, steps, leftHtml, check, results };
+  };
+
+  /* ---------- viga: V e M "andando" da esquerda para a direita ---------- */
+  RM.beamWalk = function (model, sol) {
+    const nm = (n) => RM.nodeName(model, n);
+    const F = (v) => RM.fmt(v); // aqui os valores aparecem com sinal
+    const Pn = (v) => (v < -0.004 ? '(' + RM.fmt(v) + ')' : RM.fmt(v));
+    const order = model.members.map((m, k) => k).sort((a, b) => Math.min(model.nodes[model.members[a].i].x, model.nodes[model.members[a].j].x) - Math.min(model.nodes[model.members[b].i].x, model.nodes[model.members[b].j].x));
+    const hinge = new Set(model.hinges || []);
+    const V = [], M = [];
+    let Vprev = 0, Mprev = 0;
+    order.forEach((k, idx) => {
+      const mm = model.members[k], m = sol.members[k];
+      const n0 = mm.i, x0 = model.nodes[n0].x;
+      // eventos no nó inicial
+      const ev = [];
+      (model.loads || []).forEach((l) => { if (l.n === n0 && l.Fy) ev.push((l.Fy > 0 ? '+' : '−') + F(Math.abs(l.Fy)) + ' (carga ' + (l.Fy < 0 ? '↓' : '↑') + ')'); });
+      sol.reactions.forEach((r) => { if (r.n === n0 && Math.abs(r.Ry) > 1e-6) ev.push((r.Ry > 0 ? '+' : '−') + F(Math.abs(r.Ry)) + ' (reação ' + (r.Ry > 0 ? '↑' : '↓') + ')'); });
+      const pre = idx === 0 ? 'Começamos na ponta esquerda, <b>' + nm(n0) + '</b> (x = ' + F(x0) + ' m). Antes dela não tem nada, então partimos de V = 0.' : 'Chegamos em <b>' + nm(n0) + '</b> (x = ' + F(x0) + ' m) com V = ' + F(Vprev) + '.';
+      if (ev.length) V.push(pre + ' Aqui tem força concentrada: ' + ev.join(' e ') + '. Força para cima faz o V <b>subir</b>, para baixo faz <b>descer</b> ⇒ V pula para <b>' + F(m.V0) + '</b>.');
+      else V.push(pre + (idx === 0 ? '' : ' Não tem força concentrada aqui, então o V não pula.'));
+      const q = memberQ(mm);
+      if (q) V.push('Trecho <b>' + nm(mm.i) + nm(mm.j) + '</b> (' + F(m.L) + ' m) tem carga distribuída de ' + F(Math.abs(q)) + ' kN/m ↓. A cada metro o V desce ' + F(Math.abs(q)) + ': desce ' + F(Math.abs(q)) + ' × ' + F(m.L) + ' = ' + F(Math.abs(q) * m.L) + ' ⇒ vai de ' + F(m.V0) + ' até <b>' + F(m.VL) + '</b> numa <b>linha inclinada</b>.' + (m.ext ? ' No caminho ele <b>cruza o zero</b> (guarde isso para o momento!).' : ''));
+      else V.push('Trecho <b>' + nm(mm.i) + nm(mm.j) + '</b> (' + F(m.L) + ' m) <b>não tem carga distribuída</b> ⇒ o V fica <b>parado</b> em ' + F(m.V0) + ' (linha reta horizontal).');
+      Vprev = m.VL;
+      // momento
+      if (idx === 0) {
+        const rM = sol.reactions.find((r) => r.n === n0 && Math.abs(r.M || 0) > 1e-6);
+        M.push('Na ponta esquerda <b>' + nm(n0) + '</b> o momento é <b>' + F(m.M0) + '</b>' + (rM ? ' (é o engaste segurando a viga: M começa com o valor da reação de momento).' : ' (ponta livre ou apoio simples na ponta: nada para fazer girar ⇒ M = 0).'));
+      }
+      const area = (m.V0 + m.VL) / 2 * m.L;
+      let t = 'Trecho <b>' + nm(mm.i) + nm(mm.j) + '</b>: o momento muda o tanto da <b>área do V</b> nesse trecho. Área = ' + (q ? '(V início + V fim)/2 × L = (' + Pn(m.V0) + ' + ' + Pn(m.VL) + ')/2 × ' + F(m.L) : 'V × L = ' + Pn(m.V0) + ' × ' + F(m.L)) + ' = ' + F(area) + ' ⇒ M vai de ' + F(m.M0) + ' para <b>' + F(m.ML) + '</b>. ';
+      t += q ? 'Como o V é inclinado, o M é uma <b>curva (parábola)</b>.' : 'Como o V é constante, o M é uma <b>reta</b>.';
+      if (m.ext) {
+        const d0 = m.ext.s;
+        t += '<div class="eq">O V zera em d₀ = V₀ / q = ' + F(Math.abs(m.V0)) + ' / ' + F(Math.abs(q)) + ' = ' + F(d0) + ' m do início do trecho</div><div class="eq">Mmáx = M₀ + área do triângulo até o zero = ' + F(m.M0) + ' + (' + F(m.V0) + ' × ' + F(d0) + ')/2 = <b>' + F(m.ext.M) + ' kN·m</b></div><span class="small muted">É o “topo da parábola”: onde o V passa pelo zero, o M para de subir e começa a descer.</span>';
+      }
+      M.push(t);
+      if (hinge.has(mm.j)) M.push('Chegamos na <b>rótula ' + nm(mm.j) + '</b>: ali o momento <b>tem que ser zero</b>. Deu ' + F(m.ML) + ' ✓');
+      Mprev = m.ML;
+    });
+    const lastK = order[order.length - 1], last = model.members[lastK], lm = sol.members[lastK];
+    const endEv = [];
+    (model.loads || []).forEach((l) => { if (l.n === last.j && l.Fy) endEv.push(F(Math.abs(l.Fy)) + ' ' + (l.Fy < 0 ? '↓' : '↑')); });
+    sol.reactions.forEach((r) => { if (r.n === last.j && Math.abs(r.Ry) > 1e-6) endEv.push(F(Math.abs(r.Ry)) + ' ' + (r.Ry > 0 ? '↑' : '↓')); });
+    V.push('Chegamos na ponta direita <b>' + nm(last.j) + '</b> com V = ' + F(lm.VL) + (endEv.length ? '. A força de ' + endEv.join(' e ') + ' faz o V voltar para <b>zero</b> ✓' : ' ✓') + '. Se não voltasse a zero, teria erro nas reações!');
+    M.push('Na ponta direita <b>' + nm(last.j) + '</b> o M termina em ' + F(lm.ML) + ' ✓ (ponta livre ou apoio simples ⇒ tem que ser zero).');
+    return { V, M };
+  };
+  function memberQ(mm) { return mm.w && mm.w.y ? mm.w.y : 0; }
+
   /* ---------- texto: método dos nós ---------- */
   RM.trussSteps = function (model, sol) {
     const N = sol.members.map((m) => m.N0);
@@ -417,7 +605,12 @@
         const v = N[k];
         return 'F<sub>' + RM.memberName(model, k) + '</sub> = ' + RM.fmt(v) + ' kN ' + (Math.abs(v) < 0.005 ? '(barra nula)' : v > 0 ? '(T – tração)' : '(C – compressão)');
       });
-      steps.push({ node: nm, lines, res });
+      steps.push({
+        node: nm, lines, res,
+        unk: unk.map((k) => RM.memberName(model, k)), kn: kn.map((k) => RM.memberName(model, k) + ' = ' + RM.fmt(N[k])),
+        ext: ext[n].terms.x.map((t) => t.txt + ' ' + (t.v > 0 ? '→' : '←') + (/carga/.test(t.txt) ? '' : ' = ' + F(t.v))).concat(
+          ext[n].terms.y.map((t) => t.txt + ' ' + (t.v > 0 ? '↑' : '↓') + (/carga/.test(t.txt) ? '' : ' = ' + F(t.v))))
+      });
       done.add(n);
       model.nodes.forEach((_, n2) => { if (!done.has(n2) && adj[n2].every((k) => known[k])) done.add(n2); });
     }

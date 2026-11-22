@@ -61,6 +61,16 @@
     return h;
   }
 
+  function teachReactions(model, sol, fig) {
+    const T = RM.reactionTeach(model, sol);
+    const out = [];
+    out.push({ k: 'Reações 1', t: 'O que cada apoio segura', h: T.intro, fig: fig({}) });
+    if (T.res) out.push({ k: 'Reações 2', t: 'Troque as cargas distribuídas por uma força', h: T.res, fig: fig({}) });
+    T.steps.forEach((s, i) => out.push({ k: 'Reações ' + (out.length + 1), t: s.title, h: '<div class="eq-t">' + s.eqTitle + '</div>' + s.html, fig: fig({}) }));
+    out.push({ k: 'Reações: conferência', t: 'Confira antes de seguir', h: T.leftHtml + T.check + '<p><b>Reações:</b> ' + T.results + '</p>' + (model.type === 'truss' ? '<p class="note">As reações devem “segurar” as cargas, ficando em sentido contrário a elas no conjunto. Na 3ª prova esse foi o 1º erro plantado.</p>' : ''), fig: fig({ reactions: sol.reactions }) });
+    return out;
+  }
+
   /* ---------- passos ---------- */
   function buildSteps(ctx) {
     const { model, sol } = ctx;
@@ -89,14 +99,19 @@
           (geo ? '<p>Barras inclinadas (sen e cos a partir dos catetos):</p><ul class="tight">' + geo + '</ul>' : '<p>Não há barras inclinadas.</p>'),
         fig: fig({})
       });
-      st.push({ k: 'Reações', t: 'Equilíbrio da treliça inteira', h: reactionsHTML(model, sol) + '<p class="note">Confira: as reações devem “segurar” as cargas, ou seja, ficam em sentido contrário a elas no conjunto. Na 3ª prova esse foi o 1º erro plantado.</p>', fig: fig({ reactions: sol.reactions }) });
+      teachReactions(model, sol, fig).forEach((s) => st.push(s));
       const ts = RM.trussSteps(model, sol);
       const N = sol.members.map((m) => m.N0);
       const known = new Set();
       ts.forEach((s, i) => {
-        let h = '<p>Comece sempre por um nó com <b>no máximo 2 barras desconhecidas</b>. Arbitre todas as barras <b>tracionadas</b> (saindo do nó): se der negativo, é compressão.</p>';
+        let h = '<p><b>Por que o nó ' + s.node + '?</b> Num nó só temos 2 equações (ΣFx = 0 e ΣFy = 0), então só dá para achar <b>2 barras de cada vez</b>. No nó ' + s.node + ' as barras que ainda não sabemos são: <b>' + s.unk.join(' e ') + '</b>' + (s.unk.length === 1 ? ' (só uma!)' : '') + '.</p>';
+        h += '<ul class="tight small">' + (s.ext.length ? '<li>Forças externas no nó: ' + s.ext.join(', ') + '.</li>' : '<li>Nenhuma carga ou reação neste nó.</li>') +
+          (s.kn.length ? '<li>Barras que já sabemos (dos nós anteriores): ' + s.kn.join(', ') + '.</li>' : '') +
+          '<li>Truque: fingimos que toda barra desconhecida está <b>tracionada</b>, ou seja, “puxando” o nó na direção da barra. Ela entra na conta com o cos (parte horizontal) e o sen (parte vertical) do ângulo, com sinal + se a barra sai do nó para a direita/para cima e − se sai para a esquerda/para baixo.</li></ul>';
         s.lines.forEach((l) => { h += '<div class="eq">' + l + '</div>'; });
+        h += '<p class="small">Resolvendo (se uma equação só tem uma incógnita, comece por ela):</p>';
         s.res.forEach((r) => { h += '<div class="res">' + r + '</div>'; });
+        h += '<p class="small muted">Deu positivo ⇒ a barra realmente puxa o nó (tração). Deu negativo ⇒ ela empurra (compressão).</p>';
         model.members.forEach((m, k) => { if (s.res.some((r) => r.indexOf('F<sub>' + mname(model, k) + '</sub>') === 0)) known.add(k); });
         const NN = N.map((v, k) => (known.has(k) ? v : NaN));
         const hl = new Set(); model.members.forEach((m, k) => { if (nname(model, m.i) === s.node || nname(model, m.j) === s.node) hl.add(k); });
@@ -110,11 +125,19 @@
     }
     const D = RM.diagrams(model, sol);
     st.push({ k: 'Estrutura', t: 'Leia a estrutura e as cargas', h: loadsList() + '<p class="muted small">Dica: substitua cada carga distribuída pela resultante (q × comprimento) no meio do trecho só para calcular as reações.</p>', fig: fig({}) });
-    st.push({ k: 'Reações', t: 'Equações de equilíbrio', h: reactionsHTML(model, sol), fig: fig({ reactions: sol.reactions }) });
+    teachReactions(model, sol, fig).forEach((s) => st.push(s));
     const anyN = sol.members.some((m) => Math.abs(m.N0) > 0.005 || Math.abs(m.NL) > 0.005);
-    if (anyN || model.type === 'frame') st.push({ k: 'Esforço normal', t: 'Diagrama de N', h: textN(model, sol), fig: fig({ reactions: sol.reactions, loads: false, diagram: { kind: 'N', data: D } }) });
-    st.push({ k: 'Esforço cortante', t: 'Diagrama de V', h: textV(model, sol), fig: fig({ loads: false, diagram: { kind: 'V', data: D } }) });
-    st.push({ k: 'Momento fletor', t: 'Diagrama de M', h: textM(model, sol), fig: fig({ loads: false, diagram: { kind: 'M', data: D } }) });
+    if (anyN || model.type === 'frame') st.push({ k: 'Esforço normal', t: 'Diagrama de N', h: '<p><b>O que é N?</b> É a força que tenta <b>esticar</b> (tração, +) ou <b>esmagar</b> (compressão, −) a barra no sentido do comprimento dela. Para achar: corte a barra e some as forças <b>na direção da barra</b> de um dos lados.</p><p class="small">Dica de pórtico: no pilar, o N costuma ser a reação vertical do pé (pilar comprimido quando a reação sobe). Na viga, o N é a soma das forças horizontais de um lado.</p>' + textN(model, sol), fig: fig({ reactions: sol.reactions, loads: false, diagram: { kind: 'N', data: D } }) });
+    if (model.type === 'beam') {
+      const wk = RM.beamWalk(model, sol);
+      const intro = '<p><b>O que é V?</b> É o quanto a viga “quer escorregar” num corte: a soma das forças verticais <b>à esquerda</b> do corte. O jeito mais fácil é <b>andar da esquerda para a direita</b> anotando o que acontece.</p>';
+      st.push({ k: 'Cortante (andando)', t: 'Construindo o V passo a passo', h: intro + '<ol class="tight">' + wk.V.map((x) => '<li>' + x + '</li>').join('') + '</ol>', fig: fig({ loads: true, diagram: { kind: 'V', data: D } }) });
+      const intro2 = '<p><b>O que é M?</b> É o quanto a viga “quer dobrar” no corte. Regra de ouro: <b>o M muda o tanto da área do diagrama de V</b>. Área positiva faz o M subir; área negativa faz descer. Andamos de novo da esquerda para a direita:</p>';
+      st.push({ k: 'Momento (andando)', t: 'Construindo o M passo a passo', h: intro2 + '<ol class="tight">' + wk.M.map((x) => '<li>' + x + '</li>').join('') + '</ol><p class="small muted">No desenho, M positivo (viga “sorrindo”, tracionada embaixo) fica embaixo e M negativo (viga “triste”, tracionada em cima) fica em cima.</p>', fig: fig({ loads: false, diagram: { kind: 'M', data: D } }) });
+    } else {
+      st.push({ k: 'Esforço cortante', t: 'Diagrama de V', h: '<p><b>O que é V?</b> É a força que tenta “cortar” a barra, perpendicular a ela. Em cada barra, imagine que você está andando do 1º nó para o 2º: forças perpendiculares fazem o V pular, e carga distribuída faz o V ir mudando aos poucos.</p>' + textV(model, sol), fig: fig({ loads: false, diagram: { kind: 'V', data: D } }) });
+      st.push({ k: 'Momento fletor', t: 'Diagrama de M', h: '<p><b>O que é M?</b> É o quanto a barra “quer dobrar”. Em cada barra o M muda o tanto da <b>área do V</b>. Nos cantos do pórtico, o momento que chega por uma barra <b>continua</b> na outra (o nó precisa ficar em equilíbrio).</p>' + textM(model, sol), fig: fig({ loads: false, diagram: { kind: 'M', data: D } }) });
+    }
     st.push({
       k: 'Conferência', t: 'Checklist antes de entregar',
       h: '<ul class="tight"><li>ΣFx, ΣFy e ΣM fecham com as reações encontradas?</li><li>V tem salto igual a cada força concentrada ou reação?</li><li>Onde há q, V é inclinado e M é parábola; onde não há, V é constante e M é reto.</li><li>M = 0 nas rótulas, extremidades livres e apoios articulados de ponta.</li><li>Nos nós de 2 barras de pórtico, o M que chega numa barra é o mesmo que sai na outra.</li><li>Mmáx = onde V = 0 (use M₀ + V₀·d₀ + q·d₀²/2).</li></ul>',
