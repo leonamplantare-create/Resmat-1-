@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treliças · Resmat 1</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <div class="layout">
+    <aside class="side">
+      <h4>Treliças</h4>
+      <a href="#resumo">Resumo</a>
+      <a href="#exemplos">Exemplos</a>
+      <a href="#lab">Passo a passo</a>
+      <a href="#treino">Treino</a>
+      <h4>Outros assuntos</h4>
+      <a href="porticos.html">Pórticos</a>
+      <a href="trelicas.html">Treliças</a>
+      <a href="tensoes.html">Tensões</a>
+      <a href="simulado.html">Simulado 3EE</a>
+    </aside>
+    <main>
+      <h1>Treliças isostáticas: método dos nós</h1>
+      <p class="lead">A treliça valeu <b>5,0</b> pontos na 2ª prova e <b>4,0</b> na 3ª, onde a solução veio pronta e era preciso achar os sinais trocados.</p>
+
+      <section class="card" id="resumo">
+        <h2>Resumo do que cai</h2>
+        <div class="cols2">
+          <div>
+            <h3>Definição e classificação</h3>
+            <p>Barras retas ligadas por <b>rótulas</b>, com cargas <b>só nos nós</b> ⇒ cada barra tem apenas <b>esforço normal</b> (tração ou compressão).</p>
+            <div class="eq">2·n = b + r ⇒ isostática &nbsp;|&nbsp; 2·n &gt; b + r ⇒ hipostática &nbsp;|&nbsp; 2·n &lt; b + r ⇒ hiperestática</div>
+            <p class="small muted">n = nós, b = barras, r = reações. Ex.: 7 barras + 3 reações = 10 = 2 × 5 nós.</p>
+          </div>
+          <div>
+            <h3>Método dos nós</h3>
+            <ol class="tight">
+              <li>Calcule as <b>reações</b> (ΣFx, ΣFy, ΣM).</li>
+              <li>Escolha um nó com <b>até 2 barras desconhecidas</b>.</li>
+              <li>Arbitre as barras <b>tracionadas</b> (saindo do nó).</li>
+              <li>ΣFx = 0 e ΣFy = 0 ⇒ resultado negativo = <b>compressão</b>.</li>
+              <li>Passe para o próximo nó usando os valores já achados.</li>
+            </ol>
+          </div>
+          <div>
+            <h3>Geometria (sen e cos)</h3>
+            <ul class="tight">
+              <li>3EE: diagonal 4 × 2 m ⇒ h = √20 = 4,47 ⇒ sen = 0,447, cos = 0,894.</li>
+              <li>2EE noite: triângulo 3-4-5 (0,75 / 1,00 / 1,25) ⇒ sen = 0,8, cos = 0,6.</li>
+              <li>2EE manhã: triângulo equilátero ⇒ 60°: sen = 0,866, cos = 0,5.</li>
+              <li>Painel 1 × 1 m: 45° ⇒ sen = cos = 0,707.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Erros que a professora plantou (3EE)</h3>
+            <ul class="tight">
+              <li><b>Manhã</b>: valores certos, mas <b>todos os sinais trocados</b> e reações com sentido invertido (no mesmo sentido das cargas!).</li>
+              <li><b>Noite</b>: reações certas; barras <b>AB, BC e CD com sinal trocado</b>.</li>
+              <li>Argumento físico: treliça em balanço funciona como viga em balanço ⇒ <b>banzo de cima tracionado, de baixo comprimido</b>.</li>
+              <li><b>Barra nula</b>: nó com 2 barras não alinhadas e sem carga ⇒ as duas são nulas; nó com 3 barras, 2 alinhadas e sem carga ⇒ a 3ª é nula.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="exemplos">
+        <h2>Exemplos</h2>
+        <p class="muted">As treliças das provas (2EE e 3EE) e das Listas 05 e 06. Os marcados em laranja caíram em prova.</p>
+        <div class="grid" id="exGrid"></div>
+      </section>
+
+      <section class="card" id="lab">
+        <h2>Passo a passo</h2>
+        <div id="labRoot"></div>
+      </section>
+
+      <section class="card" id="treino">
+        <h2>Treino corrigido</h2>
+        <div id="trRoot"></div>
+      </section>
+      <footer>Baseado nas listas, atividades e provas de Resistência dos Materiais 1 (POLI/UPE, 2026.1). Diagramas calculados no próprio navegador.</footer>
+    </main>
+  </div>
+</div>
+<script src="assets/engine.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/draw.js"></script>
+<script src="assets/gen.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/study.js"></script>
+<script>RM.shell('trelicas.html'); RM.initStudy('trelica');</script>
+</body>
+</html>

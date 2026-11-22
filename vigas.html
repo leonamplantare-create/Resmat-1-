@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vigas · Resmat 1</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <div class="layout">
+    <aside class="side">
+      <h4>Vigas</h4>
+      <a href="#resumo">Resumo</a>
+      <a href="#exemplos">Exemplos</a>
+      <a href="#lab">Passo a passo</a>
+      <a href="#treino">Treino</a>
+      <h4>Outros assuntos</h4>
+      <a href="porticos.html">Pórticos</a>
+      <a href="trelicas.html">Treliças</a>
+      <a href="tensoes.html">Tensões</a>
+      <a href="simulado.html">Simulado 3EE</a>
+    </aside>
+    <main>
+      <h1>Vigas: reações, V e M</h1>
+      <p class="lead">Na 3ª prova a viga valeu <b>6,0 pontos</b>. Ela veio com os diagramas já desenhados e alguns errados: você precisava apontar o que estava certo, o que estava errado e o valor correto.</p>
+
+      <section class="card" id="resumo">
+        <h2>Resumo do que cai</h2>
+        <div class="cols2">
+          <div>
+            <h3>Relações entre carga, V e M</h3>
+            <table class="tbl">
+              <tr><th>No trecho tem…</th><th>V (cortante)</th><th>M (momento)</th></tr>
+              <tr><td>nada</td><td>constante</td><td>reta (linear)</td></tr>
+              <tr><td>carga distribuída q</td><td>reta inclinada (inclinação = q)</td><td>parábola (2º grau)</td></tr>
+              <tr><td>força concentrada P</td><td>salto de P</td><td>“bico” (muda a inclinação)</td></tr>
+              <tr><td>rótula / ponta livre</td><td>—</td><td>M = 0</td></tr>
+            </table>
+            <p class="small muted" style="margin-top:8px">dV/dx = q &nbsp;·&nbsp; dM/dx = V &nbsp;⇒&nbsp; a <b>área do diagrama de V</b> entre dois pontos é a <b>variação de M</b>.</p>
+          </div>
+          <div>
+            <h3>Momento máximo num vão com q</h3>
+            <p>Acontece onde <b>V = 0</b>:</p>
+            <div class="eq">d₀ = V₀ / |q|</div>
+            <div class="eq">Mmáx = M₀ + V₀·d₀ + q·d₀²/2 &nbsp; (q com sinal: ↓ = negativo)</div>
+            <p class="small">Exemplo da 3ª prova (manhã): M₀ = −5, V₀ = 12,5, q = −10 ⇒ d₀ = 1,25 m ⇒ Mmáx = −5 + 12,5×1,25 − 10×1,25²/2 = <b>2,81 kN·m</b> (o diagrama errado mostrava 3,28).</p>
+          </div>
+          <div>
+            <h3>Viga Gerber (com rótula)</h3>
+            <ul class="tight">
+              <li>A rótula <b>não transmite momento</b>: dá uma equação a mais, ΣM<sub>rótula</sub> = 0 (só de um lado).</li>
+              <li>Resolva primeiro o trecho “apoiado” (o que só tem um apoio + a rótula).</li>
+              <li>A força que passa na rótula vira carga no outro trecho.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Erros que a professora plantou (3EE)</h3>
+            <ul class="tight">
+              <li>Balanço <b>com q</b> desenhado com V constante (o certo é triangular, de 0 a −q·L) e M reto (o certo é parábola).</li>
+              <li>Balanço <b>só com carga na ponta</b> desenhado com V inclinado (o certo é constante = P) e M curvo (o certo é reto, de −P·L a 0).</li>
+              <li><b>Valor do Mmáx</b> errado num vão (2,5 pontos!).</li>
+              <li>As reações vieram <b>certas</b> nas duas turmas: confira, mas não procure erro onde não tem.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="exemplos">
+        <h2>Exemplos</h2>
+        <p class="muted">A viga da prova e casos base. Clique em <b>Passo a passo</b> para ver a resolução ou em <b>Treinar</b> para fazer você mesmo.</p>
+        <div class="grid" id="exGrid"></div>
+      </section>
+
+      <section class="card" id="lab">
+        <h2>Passo a passo</h2>
+        <div id="labRoot"></div>
+      </section>
+
+      <section class="card" id="treino">
+        <h2>Treino corrigido</h2>
+        <div id="trRoot"></div>
+      </section>
+      <footer>Baseado nas listas, atividades e provas de Resistência dos Materiais 1 (POLI/UPE, 2026.1). Diagramas calculados no próprio navegador.</footer>
+    </main>
+  </div>
+</div>
+<script src="assets/engine.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/draw.js"></script>
+<script src="assets/gen.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/study.js"></script>
+<script>RM.shell('vigas.html'); RM.initStudy('viga');</script>
+</body>
+</html>

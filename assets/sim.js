@@ -1,0 +1,600 @@
+/* Simulador da 3ª EE: a estrutura vem com uma "solução" com erros plantados.
+   O aluno avalia cada item (certo/errado e qual o erro), como na prova. */
+(function (G) {
+  const RM = G.RM, F = RM.fmt, $ = RM.$;
+  const mname = (model, k) => RM.memberName(model, k);
+  const nname = (model, n) => RM.nodeName(model, n);
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const figBox = (svg, cap) => '<div class="figbox">' + (cap ? '<div class="figcap">' + cap + '</div>' : '') + svg + '</div>';
+
+  /* ---------- reamostragem de diagramas ---------- */
+  function resample(L, fn, extS) {
+    const pts = [];
+    for (let i = 0; i <= 24; i++) pts.push(L * i / 24);
+    if (extS !== undefined) { pts.push(extS); pts.sort((a, b) => a - b); }
+    return pts.map((s) => ({ s, v: fn(s) }));
+  }
+  function memberInfo(model, sol) {
+    const deg = model.nodes.map(() => 0);
+    model.members.forEach((m) => { deg[m.i]++; deg[m.j]++; });
+    const sup = new Set(model.supports.map((s) => s.n));
+    return sol.members.map((m, k) => {
+      const mm = model.members[k];
+      const freeI = deg[mm.i] === 1 && !sup.has(mm.i), freeJ = deg[mm.j] === 1 && !sup.has(mm.j);
+      return { k, hasQ: Math.abs(m.py) > 1e-9, freeI, freeJ, overhang: freeI || freeJ, m };
+    });
+  }
+
+  /* ---------- injeção de erros em vigas e pórticos ---------- */
+  function applyFrameErrors(model, sol, spec) {
+    const D = RM.diagrams(model, sol);
+    const W = clone(D);
+    let R = clone(sol.reactions);
+    const info = memberInfo(model, sol);
+    const notes = {};
+    if (spec.R === 'inv') R.forEach((r) => { r.Rx = -r.Rx; r.Ry = -r.Ry; r.M = -r.M; });
+    if (spec.R === 'hinv') R.forEach((r) => { r.Rx = -r.Rx; });
+    if (spec.R === 'swap') {
+      const v = R.filter((r) => Math.abs(r.Ry) > 1e-6);
+      const a = v[0], b = v[v.length - 1];
+      const t = a.Ry; a.Ry = b.Ry; b.Ry = t;
+      notes.swap = [nname(model, a.n), nname(model, b.n)];
+    }
+    if (spec.R === 'val') {
+      const r = R.find((x) => Math.abs(x.Ry) > 1e-6);
+      r.Ry = Math.round(r.Ry * 1.25 * 100) / 100 + 0.5;
+      notes.val = nname(model, r.n);
+    }
+    if (spec.N) {
+      const d = W[spec.N.k];
+      d.N.forEach((p) => { p.v = -p.v; }); d.lab.N.forEach((p) => { p.v = -p.v; });
+    }
+    if (spec.V) {
+      const it = info[spec.V.k], d = W[spec.V.k], m = it.m;
+      if (spec.V.type === 'const') {
+        const v = Math.round(((m.V0 + m.VL) / 2) * 100) / 100;
+        d.V = resample(m.L, () => v); d.lab.V = [{ s: 0, v }, { s: m.L, v }];
+        notes.V = v;
+      } else {
+        const v = m.V0;
+        let a, b;
+        if (it.freeJ) { a = 2 * v; b = 0; } else if (it.freeI) { a = 0; b = 2 * v; } else { a = 1.5 * v; b = 0.5 * v; }
+        d.V = resample(m.L, (s) => a + (b - a) * s / m.L); d.lab.V = [{ s: 0, v: a }, { s: m.L, v: b }];
+        notes.V = [a, b];
+      }
+    }
+    if (spec.Ms) {
+      const it = info[spec.Ms.k], d = W[spec.Ms.k], m = it.m;
+      if (spec.Ms.type === 'line') {
+        d.M = resample(m.L, (s) => m.M0 + (m.ML - m.M0) * s / m.L);
+        d.lab.M = [{ s: 0, v: m.M0 }, { s: m.L, v: m.ML }];
+      } else {
+        const big = Math.abs(m.M0) > Math.abs(m.ML) ? m.M0 : m.ML;
+        const b = 0.45 * (Math.abs(big) > 0.1 ? big : 1);
+        d.M = resample(m.L, (s) => m.M0 + (m.ML - m.M0) * s / m.L + b * 4 * s * (m.L - s) / (m.L * m.L));
+        d.lab.M = [{ s: 0, v: m.M0 }, { s: m.L, v: m.ML }];
+      }
+    }
+    if (spec.Mv) {
+      const it = info[spec.Mv.k], d = W[spec.Mv.k], m = it.m, Wv = spec.Mv.value;
+      if (spec.Mv.type === 'max') {
+        const s0 = m.ext.s, base = d.M.slice();
+        const bump = (s) => (s * (m.L - s)) / (s0 * (m.L - s0));
+        const prevFn = (s) => { // interpola o diagrama atual (pode já ter outro erro)
+          for (let j = 1; j < base.length; j++) if (base[j].s >= s - 1e-9) { const p0 = base[j - 1], p1 = base[j]; return p0.v + (p1.v - p0.v) * ((s - p0.s) / ((p1.s - p0.s) || 1)); }
+          return base[base.length - 1].v;
+        };
+        d.M = resample(m.L, (s) => prevFn(s) + (Wv - m.ext.M) * bump(s), s0);
+        d.lab.M = d.lab.M.map((l) => (l.ext ? { s: s0, v: Wv, ext: true } : l));
+        if (!d.lab.M.some((l) => l.ext)) d.lab.M.push({ s: s0, v: Wv, ext: true });
+      } else {
+        const atJ = spec.Mv.end === 'j', M0 = m.M0, ML = m.ML;
+        const delta = Wv - (atJ ? ML : M0);
+        d.M = resample(m.L, (s) => m.at(s).M + delta * (atJ ? s / m.L : 1 - s / m.L), m.ext ? m.ext.s : undefined);
+        d.lab.M = d.lab.M.map((l) => ((atJ && l.s > m.L - 1e-9) || (!atJ && l.s < 1e-9) ? { s: l.s, v: Wv } : (l.ext ? { s: l.s, v: m.at(l.s).M + delta * (atJ ? l.s / m.L : 1 - l.s / m.L), ext: true } : l)));
+      }
+    }
+    return { D, W, R, notes };
+  }
+
+  function wrongMax(rng, m) {
+    const c = m.ext.M;
+    const forgot = m.M0 + m.V0 * m.ext.s; // esqueceu o termo q·d0²/2
+    const cands = [];
+    if (Math.abs(forgot - c) > Math.max(0.3, 0.12 * Math.abs(c))) cands.push(forgot);
+    const f = 1 + rng.pick([0.17, 0.25, 0.35, -0.2, 0.45]);
+    cands.push(c * f + (Math.abs(c) < 1 ? 0.8 * Math.sign(c || 1) : 0));
+    const v = rng.pick(cands);
+    return Math.round(v * 100) / 100;
+  }
+
+  function pickSpec(rng, model, sol, isFrame) {
+    const info = memberInfo(model, sol);
+    const spec = { R: 'ok' };
+    let errs = 0;
+    const r = rng();
+    if (isFrame) { if (r < 0.3) { spec.R = sol.reactions.some((x) => Math.abs(x.Rx) > 1e-6) ? 'hinv' : 'inv'; errs++; } }
+    else if (r < 0.15) { spec.R = 'inv'; errs++; } else if (r < 0.28 && sol.reactions.filter((x) => Math.abs(x.Ry) > 1e-6).length >= 2) { spec.R = 'swap'; errs++; }
+    if (isFrame && rng.chance(0.35)) {
+      const cand = info.filter((it) => Math.abs(it.m.N0) > 0.05 || Math.abs(it.m.NL) > 0.05);
+      if (cand.length) { spec.N = { k: rng.pick(cand).k }; errs++; }
+    }
+    // forma do cortante / momento
+    const vCand = info.filter((it) => (it.hasQ && Math.abs(it.m.V0 - it.m.VL) > 0.1) || (!it.hasQ && Math.abs(it.m.V0) > 0.05));
+    if (vCand.length && rng.chance(0.65)) {
+      const pref = vCand.filter((it) => it.overhang);
+      const it = rng.pick(pref.length && rng.chance(0.7) ? pref : vCand);
+      spec.V = { k: it.k, type: it.hasQ ? 'const' : 'lin' };
+      errs++;
+      if (rng.chance(0.8) && (Math.abs(it.m.M0) > 0.05 || Math.abs(it.m.ML) > 0.05)) spec.Ms = { k: it.k, type: it.hasQ ? 'line' : 'parab' };
+    } else {
+      const mCand = info.filter((it) => Math.abs(it.m.M0) > 0.05 || Math.abs(it.m.ML) > 0.05);
+      if (mCand.length && rng.chance(0.4)) { const it = rng.pick(mCand); spec.Ms = { k: it.k, type: it.hasQ ? 'line' : 'parab' }; errs++; }
+    }
+    // valor do momento
+    const xCand = info.filter((it) => it.m.ext && Math.abs(it.m.ext.M) > 0.2 && (!spec.Ms || spec.Ms.k !== it.k));
+    if (rng.chance(0.75) || errs === 0) {
+      if (xCand.length && (!isFrame || rng.chance(0.6))) {
+        const it = rng.pick(xCand);
+        spec.Mv = { k: it.k, type: 'max', value: wrongMax(rng, it.m) };
+      } else {
+        // erro de valor num nó
+        const nCand = [];
+        info.forEach((it) => {
+          if (spec.Ms && spec.Ms.k === it.k) return;
+          if (Math.abs(it.m.M0) > 0.3 && !it.freeI) nCand.push({ it, end: 'i', v: it.m.M0 });
+          if (Math.abs(it.m.ML) > 0.3 && !it.freeJ) nCand.push({ it, end: 'j', v: it.m.ML });
+        });
+        if (nCand.length) {
+          const c = rng.pick(nCand);
+          const f = rng.pick([1.25, 1.4, 0.6, 1.5]);
+          spec.Mv = { k: c.it.k, type: 'node', end: c.end, value: Math.round(c.v * f * 100) / 100 };
+        }
+      }
+    }
+    if (!spec.Mv && !spec.V && !spec.Ms && spec.R === 'ok' && !spec.N && !rng.chance(0.1)) spec.R = 'inv';
+    return spec;
+  }
+
+  /* ---------- itens de avaliação ---------- */
+  function choiceItem(id, title, w, correctIdx, opts, expl) {
+    return { id, title, w, type: 'choice', options: opts.map((t, i) => ({ t, ok: i === correctIdx })), expl };
+  }
+  function shuffleKeepFirst(rng, opts, correctIdx) {
+    // mantém "está correto" em primeiro e embaralha o resto
+    const first = opts[0], rest = opts.slice(1).map((t, i) => ({ t, ok: i + 1 === correctIdx }));
+    const sh = rng.shuffle(rest);
+    const all = [{ t: first, ok: correctIdx === 0 }].concat(sh);
+    return all;
+  }
+
+  function reactionsTxt(model, R) {
+    return R.map((r) => {
+      const nm = nname(model, r.n), parts = [];
+      if (Math.abs(r.Rx) > 0.004) parts.push('H<sub>' + nm + '</sub> = ' + F(Math.abs(r.Rx)) + ' ' + (r.Rx > 0 ? '→' : '←'));
+      if (Math.abs(r.Ry) > 0.004) parts.push('V<sub>' + nm + '</sub> = ' + F(Math.abs(r.Ry)) + ' ' + (r.Ry > 0 ? '↑' : '↓'));
+      if (Math.abs(r.M || 0) > 0.004) parts.push('M<sub>' + nm + '</sub> = ' + F(Math.abs(r.M)));
+      return parts.join(', ');
+    }).filter(Boolean).join(' · ');
+  }
+  function sumLoads(model, sol) {
+    let sx = 0, sy = 0;
+    (model.loads || []).forEach((l) => { sx += l.Fx; sy += l.Fy; });
+    model.members.forEach((m, k) => { if (m.w) { sx += m.w.x * sol.members[k].L; sy += m.w.y * sol.members[k].L; } });
+    return { sx, sy };
+  }
+
+  function frameItems(rng, model, sol, spec, notes, isFrame) {
+    const info = memberInfo(model, sol);
+    const items = [];
+    const ld = sumLoads(model, sol);
+    const rTrue = reactionsTxt(model, sol.reactions);
+    const sumR = sol.reactions.reduce((a, r) => a + r.Ry, 0);
+    // 1. Reações
+    {
+      const opts = ['As reações estão corretas (intensidades e sentidos).', 'As intensidades estão corretas, mas os sentidos estão invertidos.',
+        isFrame ? 'A reação horizontal está com o sentido invertido; as verticais estão certas.' : 'Os valores de dois apoios estão trocados entre si.',
+        'As intensidades estão erradas: ΣFy não fecha com as cargas.'];
+      const idx = { ok: 0, inv: 1, hinv: 2, swap: 2, val: 3 }[spec.R];
+      let ex = '<p><b>Reações corretas:</b> ' + rTrue + '.</p><p>Conferência: ΣFy ⇒ reações verticais somam ' + F(sumR) + ' kN e as cargas verticais somam ' + F(-ld.sy) + ' kN.' + (Math.abs(ld.sx) > 1e-6 ? ' ΣFx ⇒ a soma das reações horizontais (' + F(-ld.sx) + ' kN) equilibra as cargas horizontais.' : '') + '</p>';
+      if (spec.R === 'inv') ex += '<p class="note bad">Na solução apresentada as reações estão no <b>mesmo sentido das cargas</b>, o que é impossível: as reações precisam equilibrá-las (ΣF = 0). Esse foi o erro da treliça da manhã no 3EE.</p>';
+      if (spec.R === 'hinv') ex += '<p class="note bad">A reação horizontal aponta no mesmo sentido das cargas horizontais; ΣFx não fecha.</p>';
+      if (spec.R === 'swap') ex += '<p class="note bad">Os valores de ' + notes.swap.join(' e ') + ' foram trocados. ΣFy continua fechando, mas ΣM em torno de um apoio não fecha. Por isso sempre confira com ΣM.</p>';
+      items.push({ id: 'R', title: 'Reações de apoio', w: 1.5, type: 'choice', options: [{ t: opts[0], ok: idx === 0 }, { t: opts[1], ok: idx === 1 }, { t: opts[2], ok: idx === 2 }, { t: opts[3], ok: idx === 3 }], expl: ex });
+    }
+    // 2. Normal (pórtico)
+    if (isFrame) {
+      const cand = info.filter((it) => Math.abs(it.m.N0) > 0.05 || Math.abs(it.m.NL) > 0.05);
+      let pool = rng.shuffle(cand.map((it) => it.k));
+      if (spec.N) pool = [spec.N.k].concat(pool.filter((k) => k !== spec.N.k));
+      pool = pool.slice(0, 3);
+      const opts = [{ t: 'O diagrama de esforço normal está correto.', ok: !spec.N }];
+      pool.forEach((k) => {
+        const m = sol.members[k], shownTension = (spec.N && spec.N.k === k) ? (m.N0 < 0) : (m.N0 > 0);
+        opts.push({ t: 'Barra ' + mname(model, k) + ': o sinal está trocado (é ' + (shownTension ? 'compressão, não tração' : 'tração, não compressão') + ').', ok: !!(spec.N && spec.N.k === k) });
+      });
+      let ex = '<p><b>N correto por barra:</b> ' + sol.members.map((m, k) => mname(model, k) + ' = ' + F(m.N0) + (Math.abs(m.N0 - m.NL) > 0.01 ? ' a ' + F(m.NL) : '')).join('; ') + '.</p>';
+      if (spec.N) ex += '<p class="note bad">Na barra ' + mname(model, spec.N.k) + ' o sinal foi invertido. Pense fisicamente: um pilar que “segura” a estrutura (reação para cima no pé) está <b>comprimido</b> (−).</p>';
+      items.push({ id: 'N', title: 'Diagrama de esforço normal', w: 1.0, type: 'choice', options: [opts[0]].concat(rng.shuffle(opts.slice(1))), expl: ex });
+    }
+    // 3. Cortante (forma)
+    {
+      const cand = info.filter((it) => (it.hasQ && Math.abs(it.m.V0 - it.m.VL) > 0.1) || (!it.hasQ && Math.abs(it.m.V0) > 0.05));
+      let pool = rng.shuffle(cand.map((it) => it.k));
+      if (spec.V) pool = [spec.V.k].concat(pool.filter((k) => k !== spec.V.k));
+      pool = pool.slice(0, 3);
+      const stmt = (k) => info[k].hasQ ? 'Trecho ' + mname(model, k) + ': deveria ser inclinado (há carga distribuída), e não constante.' : 'Trecho ' + mname(model, k) + ': deveria ser constante (não há carga distribuída), e não inclinado.';
+      const opts = [{ t: 'O diagrama de esforço cortante está correto.', ok: !spec.V }];
+      pool.forEach((k) => opts.push({ t: stmt(k), ok: !!(spec.V && spec.V.k === k) }));
+      let ex = '<p>Regra: com carga distribuída o V é <b>linear</b>; sem carga distribuída o V é <b>constante</b>; força concentrada dá <b>salto</b>.</p>';
+      if (spec.V) {
+        const m = sol.members[spec.V.k];
+        ex += '<p class="note bad">Trecho <b>' + mname(model, spec.V.k) + '</b>: ' + (info[spec.V.k].hasQ ? 'há carga distribuída, então V varia <b>linearmente de ' + F(m.V0) + ' a ' + F(m.VL) + '</b> (triangular/trapezoidal), e não constante ' + F(notes.V) + '.' : 'não há carga distribuída (só a carga concentrada), então V é <b>constante = ' + F(m.V0) + '</b>, e não variando de ' + F(notes.V[0]) + ' a ' + F(notes.V[1]) + '.') + '</p>';
+      } else ex += '<p class="note ok">Todos os trechos respeitam a regra.</p>';
+      items.push({ id: 'V', title: 'Diagrama de esforço cortante (formato)', w: 1.0, type: 'choice', options: [opts[0]].concat(rng.shuffle(opts.slice(1))), expl: ex });
+    }
+    // 4. Momento (forma)
+    {
+      const cand = info.filter((it) => Math.abs(it.m.M0) > 0.05 || Math.abs(it.m.ML) > 0.05 || it.m.ext);
+      let pool = rng.shuffle(cand.map((it) => it.k));
+      if (spec.Ms) pool = [spec.Ms.k].concat(pool.filter((k) => k !== spec.Ms.k));
+      pool = pool.slice(0, 3);
+      const stmt = (k) => info[k].hasQ ? 'Trecho ' + mname(model, k) + ': deveria ser uma parábola (há carga distribuída), e não uma reta.' : 'Trecho ' + mname(model, k) + ': deveria ser uma reta (não há carga distribuída), e não uma curva.';
+      const opts = [{ t: 'O formato do diagrama de momento fletor está correto.', ok: !spec.Ms }];
+      pool.forEach((k) => opts.push({ t: stmt(k), ok: !!(spec.Ms && spec.Ms.k === k) }));
+      let ex = '<p>Regra: com carga distribuída o M é <b>parábola</b>; sem carga distribuída o M é <b>reta</b>. Em rótulas e pontas livres, M = 0.</p>';
+      if (spec.Ms) {
+        const m = sol.members[spec.Ms.k];
+        ex += '<p class="note bad">Trecho <b>' + mname(model, spec.Ms.k) + '</b>: ' + (info[spec.Ms.k].hasQ ? 'tem carga distribuída ⇒ o M é uma <b>parábola</b> de ' + F(m.M0) + ' a ' + F(m.ML) + '.' : 'não tem carga distribuída ⇒ o M é uma <b>reta</b> de ' + F(m.M0) + ' a ' + F(m.ML) + ' (variação = V·L = ' + F(m.V0) + '×' + F(m.L) + ').') + '</p>';
+      } else ex += '<p class="note ok">Os formatos estão coerentes com as cargas.</p>';
+      items.push({ id: 'Ms', title: 'Diagrama de momento fletor (formato)', w: 1.0, type: 'choice', options: [opts[0]].concat(rng.shuffle(opts.slice(1))), expl: ex });
+    }
+    // 5. Momento (valores)
+    {
+      const opts = [{ t: 'Os valores do momento fletor estão corretos.', ok: !spec.Mv }];
+      const xs = info.filter((it) => it.m.ext && Math.abs(it.m.ext.M) > 0.2);
+      const add = [];
+      if (spec.Mv) {
+        const k = spec.Mv.k, m = sol.members[k];
+        if (spec.Mv.type === 'max') {
+          add.push({ t: 'O Mmáx do trecho ' + mname(model, k) + ' está errado: o correto é ' + F(Math.abs(m.ext.M)) + ' kN·m.', ok: true });
+          add.push({ t: 'O Mmáx do trecho ' + mname(model, k) + ' está errado: o correto é ' + F(Math.abs(m.M0 + m.V0 * m.ext.s + 0.5 * m.py * m.ext.s * m.ext.s * 0.5)) + ' kN·m.', ok: false });
+        } else {
+          const n = spec.Mv.end === 'j' ? model.members[k].j : model.members[k].i;
+          const cv = spec.Mv.end === 'j' ? m.ML : m.M0;
+          add.push({ t: 'O momento no nó ' + nname(model, n) + ' (barra ' + mname(model, k) + ') está errado: o correto é ' + F(Math.abs(cv)) + ' kN·m.', ok: true });
+          add.push({ t: 'O momento no nó ' + nname(model, n) + ' (barra ' + mname(model, k) + ') está errado: o correto é ' + F(Math.abs(cv) * 0.5) + ' kN·m.', ok: false });
+        }
+      }
+      rng.shuffle(xs).slice(0, 2).forEach((it) => {
+        if (spec.Mv && spec.Mv.k === it.k) return;
+        add.push({ t: 'O Mmáx do trecho ' + mname(model, it.k) + ' está errado: o correto é ' + F(Math.abs(it.m.ext.M) * 1.2 + 0.3) + ' kN·m.', ok: false });
+      });
+      if (add.length < 3) add.push({ t: 'O momento deveria ser zero no apoio central.', ok: false });
+      let ex = '';
+      if (spec.Mv) {
+        const k = spec.Mv.k, m = sol.members[k];
+        if (spec.Mv.type === 'max') {
+          const d0 = m.ext.s;
+          ex += '<p class="note bad">O Mmáx do trecho <b>' + mname(model, k) + '</b> foi apresentado como ' + F(Math.abs(spec.Mv.value)) + ', mas o certo é <b>' + F(Math.abs(m.ext.M)) + ' kN·m</b>.</p>' +
+            '<div class="eq">d₀ = V₀/|q| = ' + F(Math.abs(m.V0)) + '/' + F(Math.abs(m.py)) + ' = ' + F(d0) + ' m</div>' +
+            '<div class="eq">Mmáx = M₀ + V₀·d₀ + q·d₀²/2 = ' + F(m.M0) + ' + ' + F(m.V0) + '×' + F(d0) + ' + (' + F(m.py) + ')×' + F(d0) + '²/2 = ' + F(m.ext.M) + ' kN·m</div>' +
+            '<p class="small">Ou pela área do cortante: M₀ + V₀·d₀/2 = ' + F(m.M0) + ' + ' + F(m.V0 * d0 / 2) + ' = ' + F(m.M0 + m.V0 * d0 / 2) + '.</p>';
+        } else {
+          const n = spec.Mv.end === 'j' ? model.members[k].j : model.members[k].i;
+          const list = [];
+          sol.members.forEach((mm, kk) => { const me = model.members[kk]; if (me.i === n) list.push(mname(model, kk) + ': ' + F(Math.abs(mm.M0))); if (me.j === n) list.push(mname(model, kk) + ': ' + F(Math.abs(mm.ML))); });
+          ex += '<p class="note bad">No nó <b>' + nname(model, n) + '</b> a barra ' + mname(model, k) + ' foi apresentada com ' + F(Math.abs(spec.Mv.value)) + ', mas o equilíbrio do nó exige <b>' + F(Math.abs(spec.Mv.end === 'j' ? m.ML : m.M0)) + ' kN·m</b>.</p><p>Momentos que chegam no nó ' + nname(model, n) + ' (corretos): ' + list.join('; ') + '. Num nó de 2 barras eles são iguais; num nó de 3 barras um é a soma/diferença dos outros dois.</p>';
+        }
+      } else ex += '<p class="note ok">Valores conferem.</p>';
+      ex += '<p class="small muted">Valores corretos: ' + sol.members.map((m, k) => mname(model, k) + ' [' + F(m.M0) + '; ' + F(m.ML) + (m.ext ? '; máx ' + F(m.ext.M) : '') + ']').join(' · ') + '</p>';
+      items.push({ id: 'Mv', title: 'Momento fletor (valores)', w: isFrame ? 2.0 : 2.5, type: 'choice', options: [opts[0]].concat(rng.shuffle(add)), expl: ex });
+    }
+    return items;
+  }
+
+  /* ---------- questões ---------- */
+  function qFrameLike(rng, kind, preset) {
+    let model, title, spec, sol, src;
+    if (preset) { model = preset.model; sol = RM.solve(model); spec = preset.spec; title = preset.title; src = preset.src; }
+    else {
+      const tpl = kind === 'viga' ? (rng.chance(0.55) ? 'gerber' : undefined) : undefined;
+      const g = RM.generate(kind === 'viga' ? 'viga' : 'portico', Math.floor(rng() * 1e9) + 1, tpl);
+      model = g.model; sol = g.sol; title = g.title; src = 'Gerada aleatoriamente';
+      spec = pickSpec(rng, model, sol, kind !== 'viga');
+    }
+    const isFrame = model.type === 'frame';
+    const E = applyFrameErrors(model, sol, spec);
+    const items = frameItems(rng, model, sol, spec, E.notes, isFrame);
+    const statement = isFrame
+      ? 'Um pórtico está submetido ao carregamento da figura (a). A figura (b) apresenta a solução: reações de apoio e diagramas de esforço normal, cortante e momento fletor. Avalie os resultados, identifique erros e acertos e explique cada um.'
+      : 'Uma viga está submetida a um carregamento e apresenta as reações de apoio e os diagramas de esforço cortante e momento fletor, conforme mostrado abaixo. Diante dos resultados, identifique erros e acertos, valores e explique os erros.';
+    const kinds = isFrame ? ['N', 'V', 'M'] : ['V', 'M'];
+    const names = { N: 'Esforço normal', V: 'Esforço cortante', M: 'Momento fletor' };
+    const W = 620;
+    const figs = (D, R, tag) => figBox(RM.draw(model, { width: W, loads: false, reactions: R, dims: false }), tag + ' Reações') +
+      kinds.map((k) => figBox(RM.draw(model, { width: W, loads: false, dims: false, diagram: { kind: k, data: D } }), tag + ' ' + names[k])).join('');
+    return {
+      kind: isFrame ? 'portico' : 'viga', title: isFrame ? 'Pórtico' : 'Viga', src, sub: title, statement, items,
+      figA: '<div class="figA">' + figBox(RM.draw(model, { width: W }), '(a) Carregamento') + '</div>',
+      figB: '<div class="' + (isFrame ? 'figs2' : 'figs1') + '">' + figs(E.W, E.R, '(b)') + '</div>',
+      figC: '<div class="' + (isFrame ? 'figs2' : 'figs1') + '">' + figs(E.D, sol.reactions, 'Correto ·') + '</div>'
+    };
+  }
+
+  function qTruss(rng, preset) {
+    let model, sol, spec, title, src;
+    if (preset) { model = preset.model; sol = RM.solve(model); spec = preset.spec; title = preset.title; src = preset.src; }
+    else {
+      const g = RM.generate('trelica', Math.floor(rng() * 1e9) + 1, rng.chance(0.5) ? 'parede' : undefined);
+      model = g.model; sol = g.sol; title = g.title; src = 'Gerada aleatoriamente';
+      const nz = sol.members.map((m, k) => k).filter((k) => Math.abs(sol.members[k].N0) > 0.01);
+      const r = rng();
+      spec = { R: rng.chance(0.4) ? 'inv' : 'ok' };
+      if (spec.R === 'inv' && rng.chance(0.6)) spec.bars = { type: 'all' };
+      else if (r < 0.75) spec.bars = { type: 'set', set: rng.shuffle(nz).slice(0, rng.int(2, Math.min(3, nz.length))) };
+      else if (r < 0.9) spec.bars = { type: 'val', set: [rng.pick(nz)] };
+      else spec.bars = { type: 'none' };
+      if (spec.R === 'ok' && spec.bars.type === 'none') spec.bars = { type: 'set', set: rng.shuffle(nz).slice(0, 2) };
+    }
+    const N = sol.members.map((m) => m.N0);
+    const Nw = N.slice();
+    const wrongSet = new Set();
+    if (spec.bars.type === 'all') N.forEach((v, k) => { if (Math.abs(v) > 0.005) { Nw[k] = -v; wrongSet.add(k); } });
+    if (spec.bars.type === 'set') spec.bars.set.forEach((k) => { Nw[k] = -N[k]; wrongSet.add(k); });
+    if (spec.bars.type === 'val') spec.bars.set.forEach((k) => {
+      const geo = RM.trussGeometry(model).find((g) => g.name === mname(model, k));
+      Nw[k] = geo ? N[k] * (geo.sin / geo.cos) : N[k] * 1.5;
+      if (Math.abs(Nw[k] - N[k]) < 0.05) Nw[k] = N[k] * 1.5;
+      Nw[k] = Math.round(Nw[k] * 100) / 100; wrongSet.add(k);
+    });
+    const Rw = clone(sol.reactions);
+    if (spec.R === 'inv') Rw.forEach((r) => { r.Rx = -r.Rx; r.Ry = -r.Ry; });
+    const items = [];
+    {
+      const opts = ['As reações estão corretas (intensidades e sentidos).', 'As intensidades estão corretas, mas os sentidos estão invertidos.', 'As intensidades estão erradas.', 'Faltou a reação horizontal.'];
+      let ex = '<p><b>Reações corretas:</b> ' + reactionsTxt(model, sol.reactions) + '.</p>';
+      ex += RM.reactionSteps(model, sol).eqs.map((e) => '<div class="eq-t">' + e.title + '</div><div class="eq">' + e.eq + '</div>').join('');
+      if (spec.R === 'inv') ex += '<p class="note bad">As reações apresentadas estão <b>no mesmo sentido das forças aplicadas</b>, então não as equilibram. Intensidades certas, sentidos errados (1,5 ponto na prova da manhã).</p>';
+      items.push({ id: 'R', title: 'Reações de apoio', w: 1.5, type: 'choice', options: [{ t: opts[0], ok: spec.R !== 'inv' }, { t: opts[1], ok: spec.R === 'inv' }, { t: opts[2], ok: false }, { t: opts[3], ok: false }], expl: ex });
+    }
+    {
+      const ts = RM.trussSteps(model, sol);
+      let ex = '<p>Barras com erro: ' + (wrongSet.size ? Array.from(wrongSet).map((k) => '<b>' + mname(model, k) + '</b> (mostrado ' + F(Nw[k]) + ', correto ' + F(N[k]) + ')').join('; ') : 'nenhuma') + '.</p>';
+      if (spec.bars.type === 'all') ex += '<p class="note bad">Todas as intensidades estão certas, mas com <b>sinais trocados</b>: o que é tração aparece como compressão e vice-versa.</p>';
+      if (spec.bars.type === 'set') ex += '<p class="note bad">Essas barras estão com o <b>sinal trocado</b>. Raciocínio físico: na treliça em balanço, o banzo de cima é tracionado e o de baixo comprimido; numa treliça biapoiada, o banzo de cima é comprimido e o de baixo tracionado.</p>';
+      if (spec.bars.type === 'val') ex += '<p class="note bad">A intensidade está errada (típico de trocar sen por cos na projeção da barra inclinada).</p>';
+      ex += '<details><summary>Ver método dos nós completo</summary>' + ts.map((s) => '<div class="eq-t">Nó ' + s.node + '</div>' + s.lines.map((l) => '<div class="eq">' + l + '</div>').join('') + s.res.map((r) => '<div class="res small">' + r + '</div>').join('')).join('') + '</details>';
+      items.push({ id: 'B', title: 'Esforços nas barras: marque as barras ERRADAS', w: 2.5, type: 'bars', bars: model.members.map((m, k) => ({ name: mname(model, k), wrong: wrongSet.has(k) })), expl: ex });
+    }
+    const W = 620;
+    return {
+      kind: 'trelica', title: 'Treliça', src, sub: title,
+      statement: 'Os carregamentos da treliça são apresentados na figura (a). A solução das reações e dos esforços em cada uma das barras é mostrada na figura (b). Avalie os resultados, identifique erros e acertos, a repercussão desses valores e explique cada um deles.',
+      items,
+      figA: '<div class="figA">' + figBox(RM.draw(model, { width: W }), '(a) Carregamento') + '</div>',
+      figB: '<div class="figA">' + figBox(RM.draw(model, { width: W, loads: false, reactions: Rw, truss: { N: Nw, names: true }, dims: false }), '(b) Solução apresentada (+ tração, − compressão)') + '</div>',
+      figC: '<div class="figA">' + figBox(RM.draw(model, { width: W, loads: false, reactions: sol.reactions, truss: { N, names: true }, dims: false }), 'Correto') + '</div>'
+    };
+  }
+
+  function qStress(rng) {
+    const st = RM.genStress(rng), r = RM.stress(st.sx, st.sy, st.txy);
+    const errs = {};
+    const pool = rng.shuffle(['el', 'cr', 'pr', 'tm']);
+    const nErr = rng.pick([1, 2, 2, 3]);
+    pool.slice(0, nErr).forEach((e) => { errs[e] = true; });
+    const typeCR = rng.pick(['R', 'C']), typeTM = rng.pick(['t', 'th']), typePR = rng.pick(['swap', 'sign']);
+    const shown = { c: r.c, R: r.R, s1: r.s1, s2: r.s2, tmax: r.tmax, thp: r.thp };
+    if (errs.cr) { if (typeCR === 'R') shown.R = Math.hypot(st.sx - st.sy, st.txy); else shown.c = (st.sx - st.sy) / 2; }
+    if (errs.pr) { if (typePR === 'swap') { shown.s1 = r.s2; shown.s2 = r.s1; } else { shown.s2 = r.R - r.c; if (Math.abs(shown.s2 - r.s2) < 0.05) shown.s2 = -r.s2 - 10; } }
+    if (errs.tm) { if (typeTM === 't') shown.tmax = r.s1 - r.s2; else shown.thp = Math.atan2(2 * st.txy, st.sx - st.sy) * 180 / Math.PI; }
+    const elShown = { sx: st.sx, sy: st.sy, txy: st.txy, tyx: errs.el ? -st.txy : st.txy };
+    const items = [];
+    items.push({ id: 'el', title: 'Elemento de tensões (componentes)', w: 1, type: 'choice', options: [
+      { t: 'O elemento está correto.', ok: !errs.el },
+      { t: 'τyx deveria ter a mesma intensidade e formar o “par” com τxy (τxy = τyx, por ΣM = 0 no elemento).', ok: !!errs.el },
+      { t: 'σx deveria ser de compressão (setas entrando).', ok: false },
+      { t: 'Faltou σz no elemento plano.', ok: false }],
+      expl: '<p>Pelo equilíbrio de momentos do elemento (ΣMz = 0): τxy·ΔA·a − τyx·ΔA·a = 0 ⇒ <b>τxy = τyx</b>. As tensões de cisalhamento das faces vizinhas “se encontram” num canto (ou saem do mesmo canto).</p>' + (errs.el ? '<p class="note bad">No desenho, τyx foi colocado no sentido oposto, de modo que o elemento giraria. Isso não é equilíbrio.</p>' : '') });
+    const cOk = 'C = (σx+σy)/2 = (' + F(st.sx) + ' + ' + F(st.sy) + ')/2 = ' + F(r.c) + ' MPa';
+    const rOk = 'R = √[((σx−σy)/2)² + τxy²] = √[(' + F((st.sx - st.sy) / 2) + ')² + (' + F(st.txy) + ')²] = ' + F(r.R) + ' MPa';
+    items.push({ id: 'cr', title: 'Centro e raio do círculo de Mohr', w: 1, type: 'choice', options: [
+      { t: 'Centro e raio estão corretos.', ok: !errs.cr },
+      { t: 'O raio está errado: faltou dividir (σx − σy) por 2.', ok: !!errs.cr && typeCR === 'R' },
+      { t: 'O centro está errado: C = (σx + σy)/2, e não (σx − σy)/2.', ok: !!errs.cr && typeCR === 'C' },
+      { t: 'O raio deveria ser τxy.', ok: false }],
+      expl: '<div class="eq">' + cOk + '</div><div class="eq">' + rOk + '</div>' });
+    items.push({ id: 'pr', title: 'Tensões principais', w: 1, type: 'choice', options: [
+      { t: 'σ₁ e σ₂ estão corretas.', ok: !errs.pr },
+      { t: 'σ₁ e σ₂ estão trocadas: σ₁ é sempre a maior (C + R).', ok: !!errs.pr && typePR === 'swap' },
+      { t: 'σ₂ está errada: σ₂ = C − R.', ok: !!errs.pr && typePR === 'sign' },
+      { t: 'As principais deveriam ser σx e σy.', ok: false }],
+      expl: '<div class="eq">σ₁ = C + R = ' + F(r.c) + ' + ' + F(r.R) + ' = ' + F(r.s1) + ' MPa</div><div class="eq">σ₂ = C − R = ' + F(r.c) + ' − ' + F(r.R) + ' = ' + F(r.s2) + ' MPa</div>' });
+    items.push({ id: 'tm', title: 'τmáx e ângulo principal', w: 1, type: 'choice', options: [
+      { t: 'τmáx e θp estão corretos.', ok: !errs.tm },
+      { t: 'τmáx está errado: τmáx = R = (σ₁ − σ₂)/2.', ok: !!errs.tm && typeTM === 't' },
+      { t: 'θp está errado: faltou dividir por 2 (tg 2θp = 2τxy/(σx − σy)).', ok: !!errs.tm && typeTM === 'th' },
+      { t: 'θp deveria ser sempre 45°.', ok: false }],
+      expl: '<div class="eq">τmáx = R = ' + F(r.R) + ' MPa</div><div class="eq">tg 2θp = 2τxy/(σx − σy) = ' + F(2 * st.txy) + '/' + F(st.sx - st.sy) + ' ⇒ θp = ' + F(r.thp, 1) + '°</div><p class="small muted">θp medido a partir do eixo x, anti-horário positivo, até a direção de σ₁.</p>' });
+    const tbl = (o) => '<table class="tbl"><tr><th>Grandeza</th><th class="num">Valor</th></tr>' +
+      [['Centro C (MPa)', o.c], ['Raio R (MPa)', o.R], ['σ₁ (MPa)', o.s1], ['σ₂ (MPa)', o.s2], ['τmáx (MPa)', o.tmax]].map((x) => '<tr><td>' + x[0] + '</td><td class="num">' + F(x[1]) + '</td></tr>').join('') +
+      '<tr><td>θp (graus)</td><td class="num">' + F(o.thp, 1) + '</td></tr></table>';
+    return {
+      kind: 'tensao', title: 'Estado de tensões', src: 'Gerada aleatoriamente', sub: 'Estado plano: σx = ' + F(st.sx) + ', σy = ' + F(st.sy) + ', τxy = ' + F(st.txy) + ' MPa',
+      statement: 'Um ponto de uma peça está no estado plano de tensões dado em (a): σx = ' + F(st.sx) + ' MPa, σy = ' + F(st.sy) + ' MPa e τxy = ' + F(st.txy) + ' MPa. Em (b) estão o elemento desenhado, o círculo de Mohr e os resultados calculados. Avalie cada item e aponte os erros.',
+      items,
+      figA: '<div class="figs2">' + figBox(RM.drawElement(elShown), '(b) Elemento apresentado') + figBox(RM.drawMohr(st.sx, st.sy, st.txy, { c: shown.c, R: shown.R }), '(b) Círculo de Mohr apresentado') + '</div>',
+      figB: '<div class="figbox" style="padding:10px"><div class="figcap">(b) Resultados apresentados</div>' + tbl(shown) + '</div>',
+      figC: '<div class="figs2">' + figBox(RM.drawElement(st), 'Correto · elemento') + figBox(RM.drawMohr(st.sx, st.sy, st.txy), 'Correto · Mohr') + '<div class="figbox" style="padding:10px">' + tbl(r) + '</div></div>'
+    };
+  }
+
+  function qAxial(rng) {
+    const bar = RM.genAxial(rng), sol = RM.axialSolve(bar);
+    const errs = {};
+    rng.shuffle(['N', 'S', 'D']).slice(0, rng.pick([1, 2, 2])).forEach((e) => { errs[e] = true; });
+    const tN = rng.pick(['lower', 'sign']), tS = rng.pick(['diam', 'unit']), tD = rng.pick(['E', 'sum']);
+    const shown = sol.segs.map((s) => Object.assign({}, s));
+    if (errs.N) { if (tN === 'lower') { shown[1].N = shown[0].N === shown[1].N ? shown[1].N * 2 : -bar.loads[1].P; } else { shown.forEach((s) => { s.N = -s.N; }); } }
+    const kS = rng.int(0, 1);
+    if (errs.S && tS === 'diam') shown[kS].A = Math.PI * Math.pow(bar.segs[kS].d, 2);
+    shown.forEach((s, i) => {
+      s.sigma = (s.N / s.A) * 1000;
+      s.delta = (s.N * bar.segs[i].L) / (bar.segs[i].E * s.A);
+    });
+    if (errs.S && tS === 'unit') shown[kS].sigma = shown[kS].sigma / 1000;
+    let total = shown.reduce((a, s) => a + s.delta, 0);
+    if (errs.D) { if (tD === 'E') { const k = rng.int(0, 1); shown[k].delta = shown[k].delta / 1000; total = shown.reduce((a, s) => a + s.delta, 0); } else { total = shown[0].delta - shown[1].delta; } }
+    const nm = (v) => F(v) + ' kN';
+    const items = [
+      { id: 'N', title: 'Esforço normal em cada trecho', w: 1, type: 'choice', options: [
+        { t: 'Os esforços normais estão corretos.', ok: !errs.N },
+        { t: 'No trecho BC o normal deve acumular as cargas de cima: N_BC = −(P₁ + P₂).', ok: !!errs.N && tN === 'lower' },
+        { t: 'Os sinais estão trocados: a barra está comprimida (ou tracionada) ao contrário do mostrado.', ok: !!errs.N && tN === 'sign' },
+        { t: 'O normal deveria ser igual nos dois trechos.', ok: false }],
+        expl: '<p>Corte em cada trecho e olhe as cargas <b>acima</b> do corte: N<sub>AB</sub> = ' + nm(sol.segs[0].N) + '; N<sub>BC</sub> = ' + nm(sol.segs[1].N) + '. Carga para baixo no topo ⇒ compressão (−).</p>' },
+      { id: 'S', title: 'Área e tensão normal', w: 1.5, type: 'choice', options: [
+        { t: 'As áreas e as tensões estão corretas.', ok: !errs.S },
+        { t: 'A área foi calculada com o diâmetro no lugar do raio: A = π·d²/4.', ok: !!errs.S && tS === 'diam' },
+        { t: 'Erro de unidade: kN/mm² × 1000 = MPa.', ok: !!errs.S && tS === 'unit' },
+        { t: 'A tensão deveria usar o comprimento da barra.', ok: false }],
+        expl: sol.segs.map((s, i) => '<div class="eq">' + s.name + ': A = π·' + bar.segs[i].d + '²/4 = ' + F(s.A) + ' mm² ⇒ σ = N/A = ' + F(s.N) + '×1000/' + F(s.A) + ' = ' + F(s.sigma) + ' MPa</div>').join('') },
+      { id: 'D', title: 'Deformação (δ = N·L / E·A)', w: 1.5, type: 'choice', options: [
+        { t: 'As deformações e o total estão corretos.', ok: !errs.D },
+        { t: 'Erro de unidade no E: com E em GPa (= kN/mm²), N em kN e L, A em mm, δ sai direto em mm.', ok: !!errs.D && tD === 'E' },
+        { t: 'O δ total é a soma (com sinal) dos δ de cada trecho.', ok: !!errs.D && tD === 'sum' },
+        { t: 'δ deveria ser calculado com o comprimento total da barra e uma área média.', ok: false }],
+        expl: sol.segs.map((s, i) => '<div class="eq">δ<sub>' + s.name + '</sub> = ' + F(s.N) + '×' + bar.segs[i].L + '/(' + bar.segs[i].E + '×' + F(s.A) + ') = ' + F(s.delta, 4) + ' mm</div>').join('') + '<div class="eq">δ total = ' + F(sol.total, 4) + ' mm (' + (sol.total < 0 ? 'encurtamento' : 'alongamento') + '); deflexão em B = δ<sub>BC</sub> = ' + F(sol.segs[1].delta, 4) + ' mm</div>' }
+    ];
+    const tbl = (S, tot) => '<table class="tbl"><tr><th>Trecho</th><th class="num">N (kN)</th><th class="num">A (mm²)</th><th class="num">σ (MPa)</th><th class="num">δ (mm)</th></tr>' +
+      S.map((s) => '<tr><td>' + s.name + '</td><td class="num">' + F(s.N) + '</td><td class="num">' + F(s.A) + '</td><td class="num">' + F(s.sigma) + '</td><td class="num">' + F(s.delta, 4) + '</td></tr>').join('') +
+      '<tr><td colspan="4"><b>δ total</b></td><td class="num"><b>' + F(tot, 4) + '</b></td></tr></table>';
+    return {
+      kind: 'axial', title: 'Tensão e deformação', src: 'Gerada aleatoriamente (estilo Exemplo 02 dos slides)', sub: 'Barra composta ' + bar.segs.map((s) => s.mat).join(' + '),
+      statement: 'Duas barras cilíndricas maciças estão ligadas em B e carregadas como na figura (a). AB é de ' + bar.segs[0].mat + ' (E = ' + bar.segs[0].E + ' GPa) e BC de ' + bar.segs[1].mat + ' (E = ' + bar.segs[1].E + ' GPa). A tabela (b) traz uma solução. Avalie os resultados e aponte os erros.',
+      items,
+      figA: figBox(RM.drawBar(bar), '(a) Barra e cargas'),
+      figB: '<div class="figbox" style="padding:10px"><div class="figcap">(b) Solução apresentada</div>' + tbl(shown, total) + '</div>',
+      figC: '<div class="figbox" style="padding:10px"><div class="figcap">Correto</div>' + tbl(sol.segs, sol.total) + '</div>'
+    };
+  }
+
+  /* ---------- provas reais do 3EE ---------- */
+  function presetBeam(which) {
+    const ex = RM.EXAMPLES.viga.find((e) => e.id === 'p3-viga');
+    const spec = which === 'm'
+      ? { R: 'ok', V: { k: 0, type: 'const' }, Ms: { k: 0, type: 'line' }, Mv: { k: 1, type: 'max', value: 3.28 } }
+      : { R: 'ok', V: { k: 4, type: 'lin' }, Ms: { k: 4, type: 'parab' }, Mv: { k: 3, type: 'max', value: 4.02 } };
+    return { model: ex.model, spec, title: ex.title, src: 'Prova 3EE 2026.1 – ' + (which === 'm' ? 'manhã' : 'noite') };
+  }
+  function presetTruss(which) {
+    const ex = RM.EXAMPLES.trelica.find((e) => e.id === 'p3t');
+    const spec = which === 'm' ? { R: 'inv', bars: { type: 'all' } } : { R: 'ok', bars: { type: 'set', set: [0, 1, 5] } };
+    return { model: ex.model, spec, title: ex.title, src: 'Prova 3EE 2026.1 – ' + (which === 'm' ? 'manhã' : 'noite') };
+  }
+
+  RM.MODES = {
+    '3ee': { name: 'Estilo 3EE: treliça + viga', desc: 'Igual à prova: Q1 treliça (4,0) e Q2 viga (6,0), com estruturas novas.', parts: [['trelica', 4], ['viga', 6]] },
+    'full': { name: 'Prova completa (4 assuntos)', desc: 'Viga (3,0) + pórtico (3,0) + treliça (2,0) + estado de tensões (2,0).', parts: [['viga', 3], ['portico', 3], ['trelica', 2], ['tensao', 2]] },
+    'p3m': { name: 'Prova real 3EE – manhã', desc: 'A prova de 2026.1 (manhã) exatamente como caiu.', parts: [['trelica', 4, 'm'], ['viga', 6, 'm']], fixed: true },
+    'p3n': { name: 'Prova real 3EE – noite', desc: 'A prova de 2026.1 (noite) exatamente como caiu.', parts: [['trelica', 4, 'n'], ['viga', 6, 'n']], fixed: true },
+    'viga': { name: 'Só viga', desc: 'Uma viga com erros plantados (10 pontos).', parts: [['viga', 10]] },
+    'portico': { name: 'Só pórtico', desc: 'Um pórtico com N, V e M para conferir (10 pontos).', parts: [['portico', 10]] },
+    'trelica': { name: 'Só treliça', desc: 'Uma treliça com sinais/valores para conferir (10 pontos).', parts: [['trelica', 10]] },
+    'tensao': { name: 'Só estado de tensões', desc: 'Elemento + círculo de Mohr para conferir (10 pontos).', parts: [['tensao', 10]] },
+    'axial': { name: 'Só tensão e deformação', desc: 'Barra composta: N, σ e δ para conferir (10 pontos).', parts: [['axial', 10]] }
+  };
+
+  RM.buildExam = function (mode, seed) {
+    const M = RM.MODES[mode];
+    const rng = RM.rng(seed);
+    return M.parts.map((p) => {
+      let q;
+      if (p[0] === 'viga') q = qFrameLike(rng, 'viga', p[2] ? presetBeam(p[2]) : null);
+      else if (p[0] === 'portico') q = qFrameLike(rng, 'portico', null);
+      else if (p[0] === 'trelica') q = qTruss(rng, p[2] ? presetTruss(p[2]) : null);
+      else if (p[0] === 'tensao') q = qStress(rng);
+      else q = qAxial(rng);
+      const sw = q.items.reduce((a, it) => a + it.w, 0);
+      q.pts = p[1];
+      q.items.forEach((it) => { it.pts = (it.w / sw) * p[1]; });
+      return q;
+    });
+  };
+
+  /* ---------- interface ---------- */
+  RM.renderExam = function (root, mode, seed) {
+    const exam = RM.buildExam(mode, seed);
+    const M = RM.MODES[mode];
+    let h = '<div class="card"><div class="qhead"><div><span class="pill hot">' + M.name + '</span><h2 style="margin:6px 0 0">Simulado</h2></div><div class="row"><button class="btn sm" id="exShare">🔗 Copiar link desta prova</button></div></div>' +
+      '<p class="muted" style="margin-top:8px">Para cada item, diga se está <b>correto</b> ou aponte <b>qual é o erro</b>. Na treliça, toque nas barras que estão <b>erradas</b>. No fim, clique em <b>Corrigir prova</b>.</p></div>';
+    exam.forEach((q, qi) => {
+      h += '<div class="card" id="q' + qi + '"><div class="qhead"><h2>Questão ' + (qi + 1) + ' — ' + q.title + '</h2><span class="pill">' + F(q.pts, 1) + ' pontos</span></div>' +
+        '<p class="small muted">' + q.src + ' · ' + q.sub + '</p><p class="statement">' + q.statement + '</p>' +
+        q.figA + '<div style="margin-top:10px">' + q.figB + '</div>' +
+        '<h3 style="margin-top:18px">Sua avaliação</h3>';
+      q.items.forEach((it, ii) => {
+        const key = 'q' + qi + 'i' + ii;
+        h += '<div class="item" id="' + key + '"><h4><span>' + (ii + 1) + '. ' + it.title + '</span><span class="pts">' + F(it.pts, 2) + ' pt</span></h4>';
+        if (it.type === 'choice') {
+          it.options.forEach((o, oi) => { h += '<label class="opt"><input type="radio" name="' + key + '" value="' + oi + '"><span>' + o.t + '</span></label>'; });
+        } else {
+          h += '<div class="chips">' + it.bars.map((b, bi) => '<button type="button" class="chip" data-b="' + bi + '">' + b.name + '</button>').join('') + '</div><p class="small muted" style="margin:6px 0 0">Nenhuma marcada = você acha que todas estão certas.</p>';
+        }
+        h += '<div class="expl"></div></div>';
+      });
+      h += '<div class="hide" id="q' + qi + 'c"><h3 style="margin-top:16px">Solução correta</h3>' + q.figC + '</div></div>';
+    });
+    h += '<div class="sticky-bar"><button class="btn pri" id="exGrade">Corrigir prova</button><button class="btn" id="exNew">Nova prova</button><span id="exScore" class="muted">Responda os itens e corrija.</span></div>';
+    root.innerHTML = h;
+    RM.$$('.chip', root).forEach((c) => { c.onclick = () => { if (!c.disabled) c.classList.toggle('on'); }; });
+    $('#exShare', root).onclick = () => RM.copyLink('mode=' + mode + '&seed=' + seed);
+    $('#exNew', root).onclick = () => { const s = RM.newSeed(); history.replaceState(null, '', '#mode=' + mode + '&seed=' + s); RM.renderExam(root, mode, s); window.scrollTo({ top: root.offsetTop - 70, behavior: 'smooth' }); };
+    $('#exGrade', root).onclick = () => {
+      let total = 0, max = 0;
+      exam.forEach((q, qi) => {
+        let qs = 0;
+        q.items.forEach((it, ii) => {
+          const key = 'q' + qi + 'i' + ii, box = document.getElementById(key);
+          let got = 0;
+          if (it.type === 'choice') {
+            const sel = box.querySelector('input:checked');
+            const pick = sel ? +sel.value : -1;
+            RM.$$('.opt', box).forEach((lab, oi) => {
+              lab.classList.toggle('right', it.options[oi].ok);
+              lab.classList.toggle('wrongpick', oi === pick && !it.options[oi].ok);
+              lab.querySelector('input').disabled = true;
+            });
+            if (pick >= 0 && it.options[pick].ok) got = it.pts;
+          } else {
+            let right = 0;
+            RM.$$('.chip', box).forEach((c, bi) => {
+              const marked = c.classList.contains('on'), wrong = it.bars[bi].wrong;
+              if (marked === wrong) right++;
+              c.classList.remove('on');
+              c.classList.add(wrong ? 'r-bad' : 'r-ok');
+              c.textContent = it.bars[bi].name + (marked ? (marked === wrong ? ' ✓' : ' ✗') : (wrong ? ' (errada)' : ''));
+              c.disabled = true;
+            });
+            got = it.pts * right / it.bars.length;
+          }
+          qs += got;
+          box.classList.add('graded', got >= it.pts - 1e-9 ? 'ok' : 'bad');
+          box.querySelector('.expl').innerHTML = '<div class="row" style="justify-content:space-between"><b>' + (got >= it.pts - 1e-9 ? '✓ Certo' : got > 0 ? '◐ Parcial' : '✗ Errado') + '</b><span class="pts">' + F(got, 2) + ' / ' + F(it.pts, 2) + '</span></div>' + it.expl;
+        });
+        document.getElementById('q' + qi + 'c').classList.remove('hide');
+        total += qs; max += q.pts;
+      });
+      const nota = total / max * 10;
+      $('#exScore', root).innerHTML = '<span class="score">' + F(nota, 1) + '</span> / 10 &nbsp; <span class="muted">(' + F(total, 2) + ' de ' + F(max, 1) + ' pontos)</span>';
+      $('#exGrade', root).disabled = true;
+      try {
+        const hist = JSON.parse(localStorage.getItem('rm-hist') || '[]');
+        hist.unshift({ mode, nota: Math.round(nota * 10) / 10, t: Date.now() });
+        localStorage.setItem('rm-hist', JSON.stringify(hist.slice(0, 20)));
+      } catch (e) { /* sem storage */ }
+      if (RM.renderHist) RM.renderHist();
+    };
+  };
+})(window);

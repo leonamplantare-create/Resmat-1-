@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pórticos · Resmat 1</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <div class="layout">
+    <aside class="side">
+      <h4>Pórticos</h4>
+      <a href="#resumo">Resumo</a>
+      <a href="#exemplos">Exemplos</a>
+      <a href="#lab">Passo a passo</a>
+      <a href="#treino">Treino</a>
+      <h4>Outros assuntos</h4>
+      <a href="porticos.html">Pórticos</a>
+      <a href="trelicas.html">Treliças</a>
+      <a href="tensoes.html">Tensões</a>
+      <a href="simulado.html">Simulado 3EE</a>
+    </aside>
+    <main>
+      <h1>Pórticos: reações e diagramas N, V e M</h1>
+      <p class="lead">Pórtico caiu como questão de <b>5,0 pontos</b> na 2ª prova (calcular) e pode voltar no formato “ache o erro” da 3ª.</p>
+
+      <section class="card" id="resumo">
+        <h2>Resumo do que cai</h2>
+        <div class="cols2">
+          <div>
+            <h3>Roteiro (2ª e 3ª provas)</h3>
+            <ol class="tight">
+              <li><b>Reações</b>: ΣFx = 0, ΣFy = 0, ΣM = 0 (no apoio fixo).</li>
+              <li><b>Momentos nos nós</b>: corte e some os momentos de um lado.</li>
+              <li><b>Diagramas</b> N, V e M de cada barra, desenhados proporcionais.</li>
+            </ol>
+            <p class="small">Na 2ª prova cada parte valeu 1,0 ponto: reações, momentos, N, V e M.</p>
+          </div>
+          <div>
+            <h3>O pórtico favorito da professora</h3>
+            <ul class="tight">
+              <li>Formato <b>“T” ou “L”</b>: um pilar com <b>q horizontal</b> + uma viga com balanço.</li>
+              <li>Apoio <b>móvel no pé do pilar</b> (só V) e <b>fixo na viga</b> (H e V).</li>
+              <li>Macete: como o pé não tem H, a <b>H do apoio fixo = soma das cargas horizontais</b>.</li>
+              <li>No pilar com q: V cresce linearmente (q·y) e M é parábola até q·h²/2 no nó.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Sinais e desenho</h3>
+            <ul class="tight">
+              <li><b>N</b>: tração +, compressão − (pilares que “seguram” peso são comprimidos).</li>
+              <li><b>V</b>: mesmo critério da viga, percorrendo a barra do 1º ao 2º nó.</li>
+              <li><b>M</b>: sempre do <b>lado tracionado</b> (lado das fibras esticadas).</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Equilíbrio dos nós</h3>
+            <ul class="tight">
+              <li>Nó rígido com <b>2 barras</b> (canto do “L”): o M da viga = M do pilar.</li>
+              <li>Nó com <b>3 barras</b> (“T”): a soma fecha, ex. 2EE manhã: 6,40 − 1,30 = <b>5,10</b>.</li>
+              <li>O N de uma barra vira V da outra no canto (e vice-versa).</li>
+              <li>Pórtico triarticulado: a rótula dá a equação extra ΣM<sub>rótula</sub> = 0.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="exemplos">
+        <h2>Exemplos</h2>
+        <p class="muted">As duas provas do 2EE, a Lista 04, a Atividade 03 e a Lista 06. Os marcados em laranja caíram em prova.</p>
+        <div class="grid" id="exGrid"></div>
+      </section>
+
+      <section class="card" id="lab">
+        <h2>Passo a passo</h2>
+        <div id="labRoot"></div>
+      </section>
+
+      <section class="card" id="treino">
+        <h2>Treino corrigido</h2>
+        <div id="trRoot"></div>
+      </section>
+      <footer>Baseado nas listas, atividades e provas de Resistência dos Materiais 1 (POLI/UPE, 2026.1). Diagramas calculados no próprio navegador.</footer>
+    </main>
+  </div>
+</div>
+<script src="assets/engine.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/draw.js"></script>
+<script src="assets/gen.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/study.js"></script>
+<script>RM.shell('porticos.html'); RM.initStudy('portico');</script>
+</body>
+</html>

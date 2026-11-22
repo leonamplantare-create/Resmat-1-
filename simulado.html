@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulado 3EE · Resmat 1</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <h1>Simulado da 3ª EE: ache o erro</h1>
+  <p class="lead">Na 3ª prova a professora entregou estruturas <b>já resolvidas</b>, com erros plantados, e pediu para <b>avaliar, identificar erros e acertos e explicar</b>. Aqui cada simulado é gerado na hora com estruturas novas: viga, pórtico, treliça, estado de tensões e tensão-deformação.</p>
+
+  <div class="card">
+    <h2>Escolha o tipo de prova</h2>
+    <div class="grid" id="modes"></div>
+    <div id="hist" class="small muted" style="margin-top:12px"></div>
+  </div>
+
+  <div id="exam"></div>
+
+  <div class="card">
+    <h2>Como a professora corrige (3EE 2026.1)</h2>
+    <div class="cols2">
+      <div>
+        <h3>Treliça (4,0)</h3>
+        <ul class="tight">
+          <li><b>Reações (1,5)</b>: intensidade e sentido. Reação no mesmo sentido da carga = errado.</li>
+          <li><b>Esforços nas barras (2,5)</b>: identificar quais barras estão com sinal trocado e provar com o cálculo de alguns nós.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Viga (6,0)</h3>
+        <ul class="tight">
+          <li><b>Reações (1,5)</b></li>
+          <li><b>Cortante (1,0)</b>: formato em cada trecho.</li>
+          <li><b>Momento, formato (1,0)</b>: parábola × reta.</li>
+          <li><b>Momento, valor (2,5)</b>: refazer o Mmáx (M₀ + V₀·d₀ + q·d₀²/2).</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note">Dica de prova: escreva <b>o que está certo também</b> (“as reações estão corretas pois ΣFy = …”). A pontuação inclui os acertos que você confirma.</p>
+  </div>
+  <footer>Os erros são sorteados entre os tipos que apareceram nas provas: sinais trocados, sentido das reações, formato de V e M, valor do Mmáx e equilíbrio de nós. Também há os erros clássicos de estado de tensões e de deformação axial.</footer>
+</div>
+<script src="assets/engine.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/draw.js"></script>
+<script src="assets/gen.js"></script>
+<script src="assets/tensao.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/sim.js"></script>
+<script>
+RM.shell('simulado.html');
+(function () {
+  const modes = document.getElementById('modes');
+  const order = ['3ee', 'full', 'p3m', 'p3n', 'viga', 'portico', 'trelica', 'tensao', 'axial'];
+  modes.innerHTML = order.map((k) => {
+    const m = RM.MODES[k];
+    return '<button class="tile" data-m="' + k + '" style="text-align:left;cursor:pointer;font:inherit;color:inherit">' +
+      '<span class="pill' + (k === '3ee' ? ' hot' : m.fixed ? ' new' : '') + '">' + (k === '3ee' ? 'Recomendado' : m.fixed ? 'Prova real' : 'Treino focado') + '</span>' +
+      '<h3>' + m.name + '</h3><p>' + m.desc + '</p></button>';
+  }).join('');
+  const exam = document.getElementById('exam');
+  function start(mode, seed) {
+    seed = seed || RM.newSeed();
+    history.replaceState(null, '', '#mode=' + mode + '&seed=' + seed);
+    RM.renderExam(exam, mode, seed);
+    exam.scrollIntoView({ behavior: 'smooth' });
+  }
+  RM.$$('[data-m]', modes).forEach((b) => { b.onclick = () => start(b.dataset.m); });
+  RM.renderHist = function () {
+    let h = [];
+    try { h = JSON.parse(localStorage.getItem('rm-hist') || '[]'); } catch (e) { h = []; }
+    document.getElementById('hist').innerHTML = h.length ? 'Suas últimas notas (neste navegador): ' + h.slice(0, 8).map((x) => RM.MODES[x.mode].name + ' <b>' + RM.fmt(x.nota, 1) + '</b>').join(' · ') : '';
+  };
+  RM.renderHist();
+  const hp = RM.hashParams();
+  if (hp.mode && RM.MODES[hp.mode]) start(hp.mode, +hp.seed || undefined);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensões · Resmat 1</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <div class="layout">
+    <aside class="side">
+      <h4>Tensão e deformação</h4>
+      <a href="#resumo">Resumo</a>
+      <a href="#estado">Estado de tensões</a>
+      <a href="#mohr">Laboratório de Mohr</a>
+      <a href="#axial">Barra axial</a>
+      <a href="#lista">Lista 06 resolvida</a>
+      <a href="#slides">Exemplos dos slides</a>
+      <a href="#treino">Treino</a>
+      <h4>Outros assuntos</h4>
+      <a href="vigas.html">Vigas</a>
+      <a href="porticos.html">Pórticos</a>
+      <a href="trelicas.html">Treliças</a>
+      <a href="simulado.html">Simulado 3EE</a>
+    </aside>
+    <main>
+      <h1>Tensão, deformação e estado de tensões</h1>
+      <p class="lead">Assunto novo (aula 11: slides “Tensão e Deformação” e Lista 06 extraclasse). Pode cair como conta direta (σ = P/A, δ = PL/EA) ou no formato “ache o erro”.</p>
+
+      <section class="card" id="resumo">
+        <h2>Resumo das fórmulas</h2>
+        <div class="cols2">
+          <div>
+            <h3>Tensão</h3>
+            <ul class="tight">
+              <li><b>Normal</b>: <span class="formula">σ = P / A</span>, perpendicular à seção. Tração (+) e compressão (−).</li>
+              <li><b>Cisalhamento</b> (média): <span class="formula">τ = V / A</span>, paralela à seção (provocada pela cortante).</li>
+              <li>Unidades: 1 Pa = 1 N/m² · 1 kPa = 1 kN/m² · <b>1 MPa = 1 N/mm²</b>.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Deformação e Lei de Hooke</h3>
+            <ul class="tight">
+              <li><span class="formula">ε = δ / L</span> (adimensional; em ‰ multiplique por 1000).</li>
+              <li><span class="formula">σ = E · ε</span> (vale no trecho elástico-linear).</li>
+              <li><span class="formula">δ = P·L / (E·A)</span> (barra homogênea, A e P constantes).</li>
+              <li>E: aço 200–210 GPa · alumínio 70 · latão ~105 · concreto ~25.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Outros coeficientes</h3>
+            <ul class="tight">
+              <li><b>Poisson</b>: <span class="formula">ε<sub>t</sub> = −ν · ε<sub>l</sub></span> (concreto 0,2; aço 0,3).</li>
+              <li><b>Térmica</b>: <span class="formula">δ<sub>T</sub> = α · L · ΔT</span>.</li>
+              <li><b>Distorção</b> (cisalhamento): <span class="formula">φ = δ / L</span>.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Conceitos dos slides</h3>
+            <ul class="tight">
+              <li><b>Dúctil</b> (aço): escoa e deforma muito antes de romper. <b>Frágil</b> (concreto): rompe com pouca deformação.</li>
+              <li><b>Elástica</b>: volta ao normal. <b>Plástica</b>: deformação permanente.</li>
+              <li><b>Concentração de tensões</b>: onde muda a seção, as linhas de tensão se juntam.</li>
+              <li>Pré-dimensionamento: <span class="formula">σ = M·y / I = M / W</span> ≤ f<sub>d</sub>.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="estado">
+        <h2>Estado de tensões</h2>
+        <div class="cols2">
+          <div>
+            <h3>As componentes (slides)</h3>
+            <p>Num ponto Q, imagine um cubinho. Em cada face aparecem uma tensão normal e duas de cisalhamento. O 1º índice diz a <b>face</b> (normal ao eixo) e o 2º a <b>direção</b>.</p>
+            <div class="eq">face x: σx, τxy, τxz &nbsp;|&nbsp; face y: τyx, σy, τyz &nbsp;|&nbsp; face z: τzx, τzy, σz</div>
+            <p>Pelo equilíbrio de momentos do cubo (ΣMz = 0):</p>
+            <div class="eq">τxy·ΔA·a − τyx·ΔA·a = 0 ⇒ <b>τxy = τyx</b> (idem τyz = τzy, τxz = τzx)</div>
+            <p>Logo o estado de tensões fica definido por <b>6 componentes</b>: σx, σy, σz, τxy, τyz, τxz.</p>
+          </div>
+          <div>
+            <h3>Estado plano e círculo de Mohr (complemento)</h3>
+            <p class="small muted">Não está nos slides, mas é o próximo passo natural e pode aparecer como “estado de tensões”.</p>
+            <div class="eq">C = (σx + σy)/2 &nbsp;·&nbsp; R = √[((σx − σy)/2)² + τxy²]</div>
+            <div class="eq">σ₁ = C + R &nbsp;·&nbsp; σ₂ = C − R &nbsp;·&nbsp; τmáx = R</div>
+            <div class="eq">tg 2θp = 2τxy / (σx − σy)</div>
+            <ul class="tight small">
+              <li>Os planos de τmáx ficam a 45° dos principais.</li>
+              <li>σx + σy = σ₁ + σ₂ (o “invariante”): ótimo para conferir uma conta.</li>
+              <li>Nos planos principais, τ = 0.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="mohr">
+        <h2>Laboratório: elemento e círculo de Mohr</h2>
+        <p class="muted">Mude σx, σy e τxy (em MPa) e gire o elemento. Veja como o ponto anda no círculo.</p>
+        <div id="mohrRoot"></div>
+      </section>
+
+      <section class="card" id="axial">
+        <h2>Laboratório: barra axial composta</h2>
+        <p class="muted">No formato do Exemplo 02 dos slides: duas barras cilíndricas ligadas em B, com a base engastada.</p>
+        <div id="axRoot"></div>
+      </section>
+
+      <section class="card" id="lista">
+        <h2>Lista 06 (Tensão e Deformação), resolvida</h2>
+        <div class="scroll-x">
+        <table class="tbl">
+          <tr><th>Q</th><th>Enunciado (resumo)</th><th>Resolução</th><th>Resposta</th></tr>
+          <tr><td>01</td><td>Pilar de madeira 14 × 14 cm, carga axial de 45 N.</td><td>A = 0,14 × 0,14 = 0,0196 m²; σ = 45 / 0,0196 = 2 296 N/m²</td><td><b>2,30 kN/m²</b><br><span class="small muted">(se fosse 45 kN: 2,30 MPa)</span></td></tr>
+          <tr><td>02</td><td>Pilar 20 × 20 cm, P = 60 kN, solo com σ<sub>adm</sub> = 240 kPa.</td><td>Sem sapata: σ = 60 / 0,04 = 1 500 kPa &gt; 240 ⇒ recalque. A<sub>nec</sub> = P/σ<sub>adm</sub> = 60/240</td><td><b>Sapata com A = 0,25 m²</b> (50 × 50 cm)</td></tr>
+          <tr><td>03</td><td>Haste de aço ⌀15 mm, peso de 6 kN.</td><td>A = π·15²/4 = 176,7 mm²; σ = 6 000 / 176,7</td><td><b>33,9 MPa</b></td></tr>
+          <tr><td>04</td><td>Coluna de aço encurta 1,4 mm; L = 3,05 m.</td><td>ε = 1,4 / 3 050 = 0,000459</td><td><b>0,459 ‰</b></td></tr>
+          <tr><td>05</td><td>Cilindro de concreto: P = 445 kN, encurtamento 0,0914 mm, h = 305 mm, ⌀152 mm.</td><td>ε = 0,0914 / 305 = 0,0003; A = π·152²/4 = 18 146 mm²; σ = 445 000 / 18 146</td><td><b>0,30 ‰ e 24,52 MPa</b></td></tr>
+          <tr><td>06</td><td>Concreto rompe com ε = 3 ‰; h = 203 mm.</td><td>δ = ε·L = 0,003 × 203</td><td><b>0,61 mm</b></td></tr>
+          <tr><td>07</td><td>Cabo de elevador, ε<sub>adm</sub> = 0,45 ‰, L = 61 m.</td><td>δ = 0,00045 × 61 = 0,02745 m</td><td><b>2,75 cm</b></td></tr>
+        </table>
+        </div>
+      </section>
+
+      <section class="card" id="slides">
+        <h2>Exemplos dos slides, resolvidos</h2>
+        <div class="cols2">
+          <div>
+            <h3>Exemplo 01: bloco sobre base de concreto</h3>
+            <p class="small">45 kN num bloco de madeira de 125 × 100 mm sobre uma base de concreto quadrada b × b. Solo: 140 kPa.</p>
+            <div class="eq">(a) σ = 45 / (0,125 × 0,100) = 45 / 0,0125 = 3 600 kPa = <b>3,6 MPa</b></div>
+            <div class="eq">(b) A = P/σ<sub>solo</sub> = 45 / 140 = 0,3214 m² ⇒ b = √0,3214 = <b>0,567 m</b></div>
+          </div>
+          <div>
+            <h3>Exemplo 02: barra composta aço + latão</h3>
+            <div id="ex2fig"></div>
+            <div class="eq">AB: N = −30 kN; A = π·30²/4 = 706,9 mm²; δ = −30×250/(200×706,9) = −0,0531 mm</div>
+            <div class="eq">BC: N = −70 kN; A = π·50²/4 = 1 963,5 mm²; δ = −70×300/(105×1 963,5) = −0,1019 mm</div>
+            <div class="eq">(a) δ total = <b>−0,155 mm</b> (encurta) &nbsp;·&nbsp; (b) B desce <b>0,102 mm</b></div>
+          </div>
+          <div>
+            <h3>Exemplo 03: pilar de concreto armado</h3>
+            <p class="small">Seção 200 × 200 mm, 4 barras ⌀20, L = 1,2 m, P = 670 kN, E<sub>c</sub> = 25 GPa, E<sub>s</sub> = 200 GPa.</p>
+            <div class="eq">A<sub>s</sub> = 4·π·20²/4 = 1 256,6 mm² · A<sub>c</sub> = 200² − 1 256,6 = 38 743 mm²</div>
+            <div class="eq">Mesma deformação: σ<sub>s</sub>/E<sub>s</sub> = σ<sub>c</sub>/E<sub>c</sub> ⇒ σ<sub>s</sub> = 8·σ<sub>c</sub></div>
+            <div class="eq">P = σ<sub>c</sub>·A<sub>c</sub> + σ<sub>s</sub>·A<sub>s</sub> = σ<sub>c</sub>(38 743 + 8×1 256,6) ⇒ σ<sub>c</sub> = 670 000 / 48 796</div>
+            <div class="eq">σ<sub>c</sub> = <b>13,7 MPa</b> · σ<sub>s</sub> = <b>110 MPa</b> · δ = 13,73×1 200/25 000 = 0,66 mm</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="treino">
+        <h2>Treino corrigido</h2>
+        <div id="tRoot"></div>
+      </section>
+      <footer>Baseado nos slides “Tensão e Deformação” e na Lista 06 extraclasse de Resistência dos Materiais 1 (POLI/UPE).</footer>
+    </main>
+  </div>
+</div>
+<script src="assets/engine.js"></script>
+<script src="assets/draw.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/tensao.js"></script>
+<script>RM.shell('tensoes.html'); RM.initTensoes();</script>
+</body>
+</html>

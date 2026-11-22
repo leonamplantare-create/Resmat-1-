@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resmat 1 · 3ª EE</title>
+<meta name="description" content="Estudos para a 3ª prova de Resistência dos Materiais 1: vigas, pórticos, treliças, tensão e deformação, com passo a passo, treino corrigido e simulado no formato ache o erro.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5fbf'/%3E%3Cpath d='M5 22 L16 9 L27 22 Z' fill='none' stroke='white' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M16 9 L16 22' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <div class="hero">
+    <h1>Estudos para a 3ª prova</h1>
+    <p class="lead">Exercícios resolvidos passo a passo, treino com correção e um <b>simulador da 3ª EE</b>: a estrutura vem “resolvida” com erros plantados e você aponta o que está certo e o que está errado, como na prova.</p>
+  </div>
+
+  <div class="grid">
+    <a class="tile" href="simulado.html">
+      <span class="pill hot">Mais importante</span>
+      <h3>Simulado 3EE: ache o erro</h3>
+      <p>Viga, pórtico, treliça e estado de tensões com soluções erradas de propósito. Você avalia cada item e recebe nota e explicação. Inclui as duas provas reais de 2026.1.</p>
+    </a>
+    <a class="tile" href="vigas.html">
+      <span class="pill">Disponível</span>
+      <h3>Vigas</h3>
+      <p>Reações, cortante e momento. A viga Gerber da 3ª prova, regras de formato (reta × parábola) e Mmáx = M₀ + V₀·d₀ + q·d₀²/2.</p>
+    </a>
+    <a class="tile" href="porticos.html">
+      <span class="pill">Disponível</span>
+      <h3>Pórticos</h3>
+      <p>Os pórticos em “T” e “L” do 2EE, as Listas 04 e 06 e a Atividade 03: diagramas N, V e M com equilíbrio dos nós.</p>
+    </a>
+    <a class="tile" href="trelicas.html">
+      <span class="pill">Disponível</span>
+      <h3>Treliças</h3>
+      <p>Classificação (2n = b + r), método dos nós nó a nó, sen e cos das barras e as treliças das duas provas e das Listas 05 e 06.</p>
+    </a>
+    <a class="tile" href="tensoes.html">
+      <span class="pill new">Assunto novo</span>
+      <h3>Tensão, deformação e estado de tensões</h3>
+      <p>σ = P/A, δ = PL/EA, a Lista 06 resolvida, os exemplos dos slides, o elemento de tensões (τxy = τyx) e um laboratório do círculo de Mohr.</p>
+    </a>
+  </div>
+
+  <div class="card" style="margin-top:24px">
+    <h2>O que as provas anteriores mostram</h2>
+    <div class="cols2">
+      <div>
+        <h3>2ª EE (calcular)</h3>
+        <ul class="tight">
+          <li><b>Q1, pórtico (5,0)</b>: reações, momentos e diagramas N, V e M proporcionais.</li>
+          <li><b>Q2, treliça (5,0)</b>: esforço em todas as barras.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>3ª EE (avaliar e achar erros)</h3>
+        <ul class="tight">
+          <li><b>Q1, treliça (4,0)</b>: reações (1,5) e sinais das barras (2,5).</li>
+          <li><b>Q2, viga Gerber (6,0)</b>: reações (1,5), formato de V (1,0), formato de M (1,0) e valor do Mmáx (2,5).</li>
+          <li>As duas turmas tiveram a <b>mesma estrutura</b>; só mudaram os erros plantados.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note warn">Pode aparecer algo diferente: um <b>pórtico</b> ou um <b>estado de tensões</b> no lugar da viga, por exemplo. Por isso o simulador sorteia todos esses tipos.</p>
+  </div>
+
+  <div class="card">
+    <h2>Como usar</h2>
+    <ol class="tight">
+      <li>Revise cada assunto no <b>passo a passo</b>. Os exemplos são os das listas e provas, e o botão 🎲 gera exercícios novos.</li>
+      <li>Faça o <b>treino corrigido</b>: digite reações, momentos e esforços, e o site corrige na hora.</li>
+      <li>Termine com o <b>simulado</b> no formato da prova. Ao corrigir, cada item mostra a conta certa.</li>
+      <li>Use 🔗 <b>Copiar link</b> para mandar um exercício ou uma prova específica para os colegas.</li>
+    </ol>
+  </div>
+  <footer>Baseado nos slides, listas, atividades e provas de Resistência dos Materiais 1 (POLI/UPE, 2026.1). Tudo é calculado no navegador; não precisa de internet depois de carregar.</footer>
+</div>
+<script src="assets/engine.js"></script>
+<script src="assets/ui.js"></script>
+<script>RM.shell('index.html');</script>
+</body>
+</html>
