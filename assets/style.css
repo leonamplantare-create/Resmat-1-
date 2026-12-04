@@ -129,6 +129,22 @@ svg.fig { width: 100%; height: auto; display: block; font-family: var(--font); }
 .figA { max-width: 660px; }
 .figs3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 details summary { cursor: pointer; font-weight: 600; margin: 8px 0; }
+.sec-pos { fill: color-mix(in srgb, var(--accent) 22%, transparent); stroke: none; }
+.sec-line { fill: none; stroke: var(--struct); stroke-width: 1.6; }
+.sec-neg { fill: var(--surface-2); stroke: var(--struct); stroke-width: 1.2; stroke-dasharray: 5 3; }
+.sec-orig { fill: var(--react); }
+.sec-num { fill: var(--surface); stroke: var(--muted); stroke-width: 1; }
+.sec-numt { fill: var(--ink); font-size: 11px; font-weight: 700; }
+.sec-ax { stroke: var(--mom); stroke-width: 1.2; stroke-dasharray: 8 4; }
+.sec-axl { fill: var(--mom); font-size: 13px; font-weight: 700; font-style: italic; }
+.sec-cg { fill: var(--mom); }
+.sec-cgl { fill: var(--mom); font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--surface-2); stroke-width: 3px; }
+.mohr-pt { fill: var(--ink); }
+.lab.textwide { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr); }
+@media (max-width: 1000px) { .lab.textwide { grid-template-columns: minmax(0, 1fr); } }
+.lab > * { min-width: 0; }
+.tbl td.num { white-space: nowrap; }
+.mohr-arc { fill: none; stroke: var(--react); stroke-width: 1.5; }
 @media (max-width: 500px) { .figs2 { grid-template-columns: 1fr; } }
 .st-member { stroke: var(--struct); stroke-width: 3; stroke-linecap: round; }
 .st-member.truss { stroke-width: 2.4; }

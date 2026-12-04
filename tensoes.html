@@ -13,21 +13,56 @@
     <aside class="side">
       <h4>Tensão e deformação</h4>
       <a href="#resumo">Resumo</a>
-      <a href="#estado">Estado de tensões</a>
+      <a href="#prova4">Como caiu na 4ª prova</a>
+      <a href="#sapata">Q1: pilar e sapata</a>
+      <a href="#estado">Estado plano de tensões</a>
+      <a href="#mohrex">Q2: Lista 08 e provas</a>
       <a href="#mohr">Laboratório de Mohr</a>
       <a href="#axial">Barra axial</a>
-      <a href="#lista">Lista 06 resolvida</a>
+      <a href="#lista">Lista 07 resolvida</a>
       <a href="#slides">Exemplos dos slides</a>
       <a href="#treino">Treino</a>
       <h4>Outros assuntos</h4>
+      <a href="secoes.html">Centroide e inércia</a>
+      <a href="simulado.html">Simulados</a>
       <a href="vigas.html">Vigas</a>
       <a href="porticos.html">Pórticos</a>
       <a href="trelicas.html">Treliças</a>
-      <a href="simulado.html">Simulado 3EE</a>
     </aside>
     <main>
       <h1>Tensão, deformação e estado de tensões</h1>
-      <p class="lead">Assunto novo (aula 11: slides “Tensão e Deformação” e Lista 06 extraclasse). Pode cair como conta direta (σ = P/A, δ = PL/EA) ou no formato “ache o erro”.</p>
+      <p class="lead">Aulas 11 e 12 (slides “Tensão e Deformação” e “Estado Plano de Tensões e Círculo de Mohr”, Listas 07 e 08). Na 4ª prova caíram como <b>Questão 1</b> (pilar, placa e sapata) e <b>Questão 2</b> (estado plano + círculo de Mohr).</p>
+
+      <section class="card" id="prova4">
+        <h2>Como caiu na 4ª prova (2026.1)</h2>
+        <div class="cols2">
+          <div>
+            <h3>Q1: pilar, placa de base e sapata</h3>
+            <ul class="tight">
+              <li>a) σ no pilar = P/A (manhã: 300 kN ⇒ <b>39,75 MPa</b>; noite: 250 kN ⇒ <b>33,12 MPa</b>).</li>
+              <li>b) σ sob a placa = P/(b×b) (manhã: 0,35 m ⇒ <b>2,45 MPa</b>; noite: 0,25 m ⇒ <b>4 MPa</b>).</li>
+              <li>c) Sapata com <b>peso próprio</b>: σadm·A = P + γ·t·A ⇒ A = P/(σadm − γ·t) (manhã: <b>1,64 m² ⇒ 1,28 m</b>; noite: <b>1,50 m² ⇒ 1,22 m</b>).</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Q2: estado plano de tensões</h3>
+            <ul class="tight">
+              <li>a) planos principais: tg 2θp1 = 2τxy/(σx − σy); θp2 = θp1 + 90°.</li>
+              <li>b) σmáx,mín = (σx+σy)/2 ± √[((σx−σy)/2)² + τxy²].</li>
+              <li>c) τmáx = ±R e a tensão normal correspondente σ′ = (σx+σy)/2.</li>
+              <li>d) círculo de Mohr com os pontos X, Y, A, B, C, D, E.</li>
+              <li>Manhã: σx = 2, σy = −8, τxy = −5 · Noite: σx = 15, σy = −18, τxy = −7 (MPa).</li>
+            </ul>
+          </div>
+        </div>
+        <p class="small muted">Os enunciados da Q1 e da Q2 não vieram no PDF (só o gabarito manuscrito); os dados acima foram tirados das contas do gabarito. A Q3 (inércia, 4,0 pontos) está na página <a href="secoes.html">Centroide e inércia</a>.</p>
+      </section>
+
+      <section class="card" id="sapata">
+        <h2>Q1: pilar, placa e sapata (calculadora)</h2>
+        <p class="muted">Clique numa das provas para carregar os dados ou mude os valores.</p>
+        <div id="zRoot"></div>
+      </section>
 
       <section class="card" id="resumo">
         <h2>Resumo das fórmulas</h2>
@@ -81,18 +116,34 @@
             <p>Logo o estado de tensões fica definido por <b>6 componentes</b>: σx, σy, σz, τxy, τyz, τxz.</p>
           </div>
           <div>
-            <h3>Estado plano e círculo de Mohr (complemento)</h3>
-            <p class="small muted">Não está nos slides, mas é o próximo passo natural e pode aparecer como “estado de tensões”.</p>
-            <div class="eq">C = (σx + σy)/2 &nbsp;·&nbsp; R = √[((σx − σy)/2)² + τxy²]</div>
-            <div class="eq">σ₁ = C + R &nbsp;·&nbsp; σ₂ = C − R &nbsp;·&nbsp; τmáx = R</div>
-            <div class="eq">tg 2θp = 2τxy / (σx − σy)</div>
+            <h3>Estado plano (slides da aula 12)</h3>
+            <p>Com σz = τzx = τzy = 0, girando o elemento de um ângulo θ:</p>
+            <div class="eq">σx′ = (σx+σy)/2 + (σx−σy)/2·cos 2θ + τxy·sen 2θ</div>
+            <div class="eq">τx′y′ = −(σx−σy)/2·sen 2θ + τxy·cos 2θ</div>
+            <div class="eq">σ0 = σméd = (σx + σy)/2 &nbsp;·&nbsp; R = √[((σx − σy)/2)² + τxy²]</div>
+            <div class="eq">σmáx,mín = σ0 ± R &nbsp;·&nbsp; τmáx = R</div>
+            <div class="eq">tg 2θp1 = 2τxy / (σx − σy) &nbsp;·&nbsp; θp2 = θp1 + 90°</div>
             <ul class="tight small">
-              <li>Os planos de τmáx ficam a 45° dos principais.</li>
-              <li>σx + σy = σ₁ + σ₂ (o “invariante”): ótimo para conferir uma conta.</li>
+              <li>Os planos de τmáx ficam a 45° dos principais (tg 2θc = −(σx−σy)/2τxy).</li>
+              <li>σx′ + σy′ = σx + σy: a soma não depende do giro (ótimo para conferir).</li>
               <li>Nos planos principais, τ = 0.</li>
+            </ul>
+            <h3>Círculo de Mohr, do jeito da professora</h3>
+            <ul class="tight small">
+              <li>Eixo σ na horizontal, <b>τ positivo para cima</b>.</li>
+              <li>Ponto <b>X = (σx; τxy)</b> e ponto <b>Y = (σy; −τxy)</b>. Ex.: τxy = −5 ⇒ X (2; −5) fica <b>abaixo</b> do eixo.</li>
+              <li>Ligue X a Y: cruza o eixo σ no centro <b>C (σ0; 0)</b>. Raio = R.</li>
+              <li><b>A</b> (σmáx; 0), <b>B</b> (σmín; 0), <b>D</b> (σ0; +R) e <b>E</b> (σ0; −R).</li>
+              <li>O ângulo entre CX e o eixo σ é <b>2θp</b>.</li>
             </ul>
           </div>
         </div>
+      </section>
+
+      <section class="card" id="mohrex">
+        <h2>Q2: Lista 08, slides e provas resolvidos</h2>
+        <p class="muted">Escolha o exercício: aparece o elemento, o círculo de Mohr e a resolução nos itens a, b, c, d como no gabarito.</p>
+        <div id="meRoot"></div>
       </section>
 
       <section class="card" id="mohr">
@@ -108,7 +159,7 @@
       </section>
 
       <section class="card" id="lista">
-        <h2>Lista 06 (Tensão e Deformação), resolvida</h2>
+        <h2>Lista 07 (Tensão e Deformação), resolvida</h2>
         <div class="scroll-x">
         <table class="tbl">
           <tr><th>Q</th><th>Enunciado (resumo)</th><th>Resolução</th><th>Resposta</th></tr>

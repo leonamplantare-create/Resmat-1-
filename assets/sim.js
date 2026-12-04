@@ -385,10 +385,10 @@
     const nErr = rng.pick([1, 2, 2, 3]);
     pool.slice(0, nErr).forEach((e) => { errs[e] = true; });
     const typeCR = rng.pick(['R', 'C']), typeTM = rng.pick(['t', 'th']), typePR = rng.pick(['swap', 'sign']);
-    const shown = { c: r.c, R: r.R, s1: r.s1, s2: r.s2, tmax: r.tmax, thp: r.thp };
+    const shown = { c: r.c, R: r.R, s1: r.s1, s2: r.s2, tmax: r.tmax, thp: r.thp1 };
     if (errs.cr) { if (typeCR === 'R') shown.R = Math.hypot(st.sx - st.sy, st.txy); else shown.c = (st.sx - st.sy) / 2; }
     if (errs.pr) { if (typePR === 'swap') { shown.s1 = r.s2; shown.s2 = r.s1; } else { shown.s2 = r.R - r.c; if (Math.abs(shown.s2 - r.s2) < 0.05) shown.s2 = -r.s2 - 10; } }
-    if (errs.tm) { if (typeTM === 't') shown.tmax = r.s1 - r.s2; else shown.thp = Math.atan2(2 * st.txy, st.sx - st.sy) * 180 / Math.PI; }
+    if (errs.tm) { if (typeTM === 't') shown.tmax = r.s1 - r.s2; else shown.thp = 2 * r.thp1; }
     const elShown = { sx: st.sx, sy: st.sy, txy: st.txy, tyx: errs.el ? -st.txy : st.txy };
     const items = [];
     items.push({ id: 'el', title: 'Elemento de tensões (componentes)', w: 1, type: 'choice', options: [
@@ -416,10 +416,10 @@
       { t: 'τmáx está errado: τmáx = R = (σ₁ − σ₂)/2.', ok: !!errs.tm && typeTM === 't' },
       { t: 'θp está errado: faltou dividir por 2 (tg 2θp = 2τxy/(σx − σy)).', ok: !!errs.tm && typeTM === 'th' },
       { t: 'θp deveria ser sempre 45°.', ok: false }],
-      expl: '<div class="eq">τmáx = R = ' + F(r.R) + ' MPa</div><div class="eq">tg 2θp = 2τxy/(σx − σy) = ' + F(2 * st.txy) + '/' + F(st.sx - st.sy) + ' ⇒ θp = ' + F(r.thp, 1) + '°</div><p class="small muted">θp medido a partir do eixo x, anti-horário positivo, até a direção de σ₁.</p>' });
+      expl: '<div class="eq">τmáx = R = ' + F(r.R) + ' MPa</div><div class="eq">tg 2θp = 2τxy/(σx − σy) = ' + F(2 * st.txy) + '/' + F(st.sx - st.sy) + ' ⇒ θp1 = ' + F(r.thp1) + '° e θp2 = ' + F(r.thp2) + '°</div><p class="small muted">θp1 = ½·arctg[2τxy/(σx − σy)], como nos slides; θp2 = θp1 + 90°.</p>' });
     const tbl = (o) => '<table class="tbl"><tr><th>Grandeza</th><th class="num">Valor</th></tr>' +
       [['Centro C (MPa)', o.c], ['Raio R (MPa)', o.R], ['σ₁ (MPa)', o.s1], ['σ₂ (MPa)', o.s2], ['τmáx (MPa)', o.tmax]].map((x) => '<tr><td>' + x[0] + '</td><td class="num">' + F(x[1]) + '</td></tr>').join('') +
-      '<tr><td>θp (graus)</td><td class="num">' + F(o.thp, 1) + '</td></tr></table>';
+      '<tr><td>θp1 (graus)</td><td class="num">' + F(o.thp, 2) + '</td></tr></table>';
     return {
       kind: 'tensao', title: 'Estado de tensões', src: 'Gerada aleatoriamente', sub: 'Estado plano: σx = ' + F(st.sx) + ', σy = ' + F(st.sy) + ', τxy = ' + F(st.txy) + ' MPa',
       statement: 'Um ponto de uma peça está no estado plano de tensões dado em (a): σx = ' + F(st.sx) + ' MPa, σy = ' + F(st.sy) + ' MPa e τxy = ' + F(st.txy) + ' MPa. Em (b) estão o elemento desenhado, o círculo de Mohr e os resultados calculados. Avalie cada item e aponte os erros.',
@@ -494,7 +494,72 @@
     return { model: ex.model, spec, title: ex.title, src: 'Prova 3EE 2026.1 – ' + (which === 'm' ? 'manhã' : 'noite') };
   }
 
+  /* ---------- 4ª prova: questões de calcular (resposta numérica) ---------- */
+  const numItem = (id, title, w, fields, expl) => ({ id, title, w, type: 'num', fields, expl });
+  function qSapata(rng, preset) {
+    const d = preset || {
+      P: rng.pick([200, 250, 300, 350, 400]), Ap: rng.pick([5.5e-3, 6.2e-3, 7.548e-3, 8.4e-3, 9.6e-3]), bp: rng.pick([0.25, 0.30, 0.35, 0.40]),
+      gamma: 25, t: rng.pick([0.25, 0.30, 0.35, 0.40]), sadm: rng.pick([150, 175, 190, 200, 220, 250])
+    };
+    const r = RM.sapataSolve(d);
+    const items = [
+      numItem('a', 'a) Tensão normal no pilar', 1, [{ lab: 'σ pilar (MPa)', v: r.sp / 1000 }], RM.sapataSteps(d).split('<div class="eq-t">b)')[0]),
+      numItem('b', 'b) Tensão sob a placa de base', 1, [{ lab: 'σ placa (MPa)', v: r.spl / 1000 }], '<div class="eq-t">b)' + RM.sapataSteps(d).split('<div class="eq-t">b)')[1].split('<div class="eq-t">c)')[0]),
+      numItem('c', 'c) Dimensões da sapata (com peso próprio)', 1.5, [{ lab: 'A sapata (m²)', v: r.As }, { lab: 'lado (m)', v: r.lado }], '<div class="eq-t">c)' + RM.sapataSteps(d).split('<div class="eq-t">c)')[1])
+    ];
+    return {
+      kind: 'sapata', title: 'Tensão: pilar, placa e sapata', src: preset ? preset.src + ' (enunciado reconstruído pelo gabarito)' : 'Gerada aleatoriamente (estilo 4EE Q1)', sub: 'P = ' + F(d.P) + ' kN',
+      statement: 'Um pilar com área de seção A = ' + RM.fmt(d.Ap * 1000, 3) + ' × 10⁻³ m² recebe uma carga axial P = ' + F(d.P) + ' kN e se apoia numa placa de base quadrada de ' + F(d.bp) + ' m × ' + F(d.bp) + ' m, sobre uma sapata quadrada de concreto (γ = ' + F(d.gamma) + ' kN/m³) com ' + F(d.t) + ' m de espessura. A tensão admissível do solo é ' + F(d.sadm) + ' kPa. Determine: (a) a tensão no pilar; (b) a tensão sob a placa de base; (c) a área e o lado da sapata, considerando o seu peso próprio.',
+      items, figA: '', figB: '', figC: '<div class="note">Respostas: σ pilar = ' + F(r.sp / 1000) + ' MPa · σ placa = ' + F(r.spl / 1000) + ' MPa · A = ' + F(r.As) + ' m² · lado = ' + F(r.lado) + ' m</div>'
+    };
+  }
+  function qMohr4(rng, preset) {
+    let st = preset;
+    if (!st) {
+      do { st = { sx: rng.int(-20, 30) * rng.pick([1, 5]), sy: rng.int(-30, 20) * rng.pick([1, 5]), txy: rng.int(-15, 15) * rng.pick([1, 5]) }; } while (st.txy === 0 || st.sx === st.sy || Math.abs(st.sx) > 200 || Math.abs(st.sy) > 200);
+    }
+    const r = RM.stress(st.sx, st.sy, st.txy);
+    const all = RM.mohrSteps(st.sx, st.sy, st.txy);
+    const part = (a, b) => { const i = all.indexOf('<div class="eq-t">' + a); const j = b ? all.indexOf('<div class="eq-t">' + b) : all.length; return all.slice(i, j); };
+    const items = [
+      numItem('a', 'a) Planos principais', 1, [{ lab: 'θp1 (graus)', v: r.thp1, tol: 0.3 }, { lab: 'θp2 (graus)', v: r.thp2, tol: 0.3 }], part('a)', 'b)')),
+      numItem('b', 'b) Tensões principais', 1, [{ lab: 'σmáx (MPa)', v: r.s1 }, { lab: 'σmín (MPa)', v: r.s2 }], part('b)', 'c)')),
+      numItem('c', 'c) Cisalhamento máximo e tensão normal', 0.6, [{ lab: 'τmáx (MPa)', v: r.R }, { lab: 'σ′ correspondente (MPa)', v: r.c }], part('c)', 'd)')),
+      numItem('d', 'd) Círculo de Mohr: centro e raio', 0.4, [{ lab: 'centro C (MPa)', v: r.c }, { lab: 'raio R (MPa)', v: r.R }], part('d)'))
+    ];
+    return {
+      kind: 'mohr', title: 'Estado plano de tensões', src: preset ? preset.src : 'Gerada aleatoriamente (estilo Lista 08 / 4EE Q2)', sub: 'σx = ' + F(st.sx) + ', σy = ' + F(st.sy) + ', τxy = ' + F(st.txy) + ' MPa',
+      statement: 'Para o estado plano de tensões dado (σx = ' + F(st.sx) + ' MPa, σy = ' + F(st.sy) + ' MPa, τxy = ' + F(st.txy) + ' MPa), determine: (a) os planos principais; (b) as tensões principais; (c) a tensão de cisalhamento máxima e a tensão normal correspondente; (d) trace o círculo de Mohr (informe centro e raio).',
+      items, figA: '<div class="figA">' + figBox(RM.drawElement(st), 'Elemento') + '</div>', figB: '',
+      figC: '<div class="figs2">' + figBox(RM.drawMohr(st.sx, st.sy, st.txy), 'Círculo de Mohr') + '</div>'
+    };
+  }
+  function qInercia(rng, preset) {
+    let ex = preset;
+    if (!ex) { const g = RM.genSection(RM.rng(Math.floor(rng() * 1e9) + 1)); ex = { src: 'Gerada aleatoriamente (estilo 4EE Q3)', title: g.title, unit: g.unit, pieces: g.pieces }; }
+    const sol = RM.sectionSolve(ex.pieces), u = ex.unit;
+    const tb = RM.sectionTables(sol, u);
+    const items = [
+      numItem('cg', 'Centroide', 1, [{ lab: 'x̄ (' + u + ')', v: sol.xb }, { lab: 'ȳ (' + u + ')', v: sol.yb }], tb.split('<div class="eq-t">2)')[0]),
+      numItem('ix', 'Momento de inércia Ix', 1.5, [{ lab: 'Ix (' + u + '⁴)', v: sol.Ix, tol: 0.015 }], '<div class="eq-t">2)' + tb.split('<div class="eq-t">2)')[1].split('<div class="eq-t">3)')[0]),
+      numItem('iy', 'Momento de inércia Iy', 1.5, [{ lab: 'Iy (' + u + '⁴)', v: sol.Iy, tol: 0.015 }], '<div class="eq-t">3)' + tb.split('<div class="eq-t">3)')[1])
+    ];
+    return {
+      kind: 'inercia', title: 'Momento de inércia', src: ex.src, sub: ex.title,
+      statement: 'Determine o momento de inércia da seção transversal de uma viga em relação aos eixos baricêntricos x e y (cotas em ' + u + '; use a origem de referência marcada). Dica: pode digitar 1,863e6 ou 1,863x10^6.',
+      items, figA: '<div class="figA">' + figBox(RM.drawSection(ex.pieces, null, { unit: u }), 'Seção') + '</div>', figB: '',
+      figC: '<div class="figA">' + figBox(RM.drawSection(ex.pieces, sol, { unit: u }), 'CG e eixos baricêntricos') + '</div>'
+    };
+  }
+  const sec = (id) => RM.SECTIONS.find((e) => e.id === id);
+
   RM.MODES = {
+    '4ee': { name: 'Estilo 4EE: sapata + Mohr + inércia', desc: 'Igual à 4ª prova: Q1 pilar/sapata (3,0), Q2 estado plano e Mohr (3,0) e Q3 inércia (4,0), com valores novos.', parts: [['sapata', 3], ['mohr4', 3], ['inercia', 4]], calc: true },
+    'p4m': { name: 'Prova real 4EE – manhã', desc: 'A 4ª prova de 2026.1 (manhã) com os dados do gabarito.', parts: [['sapata', 3, 'm'], ['mohr4', 3, 'm'], ['inercia', 4, 'm']], fixed: true, calc: true },
+    'p4n': { name: 'Prova real 4EE – noite', desc: 'A 4ª prova de 2026.1 (noite) com os dados do gabarito.', parts: [['sapata', 3, 'n'], ['mohr4', 3, 'n'], ['inercia', 4, 'n']], fixed: true, calc: true },
+    'inercia': { name: 'Só inércia', desc: 'Uma seção composta: x̄, ȳ, Ix e Iy (10 pontos).', parts: [['inercia', 10]], calc: true },
+    'mohr4': { name: 'Só estado plano (calcular)', desc: 'θp, σmáx, σmín, τmáx e o círculo (10 pontos).', parts: [['mohr4', 10]], calc: true },
+    'sapata': { name: 'Só pilar e sapata', desc: 'σ no pilar, na placa e a sapata com peso próprio (10 pontos).', parts: [['sapata', 10]], calc: true },
     '3ee': { name: 'Estilo 3EE: treliça + viga', desc: 'Igual à prova: Q1 treliça (4,0) e Q2 viga (6,0), com estruturas novas.', parts: [['trelica', 4], ['viga', 6]] },
     'full': { name: 'Prova completa (4 assuntos)', desc: 'Viga (3,0) + pórtico (3,0) + treliça (2,0) + estado de tensões (2,0).', parts: [['viga', 3], ['portico', 3], ['trelica', 2], ['tensao', 2]] },
     'p3m': { name: 'Prova real 3EE – manhã', desc: 'A prova de 2026.1 (manhã) exatamente como caiu.', parts: [['trelica', 4, 'm'], ['viga', 6, 'm']], fixed: true },
@@ -515,6 +580,9 @@
       else if (p[0] === 'portico') q = qFrameLike(rng, 'portico', null);
       else if (p[0] === 'trelica') q = qTruss(rng, p[2] ? presetTruss(p[2]) : null);
       else if (p[0] === 'tensao') q = qStress(rng);
+      else if (p[0] === 'sapata') q = qSapata(rng, p[2] ? RM.SAPATA_EX.find((e) => e.id === p[2]) : null);
+      else if (p[0] === 'mohr4') q = qMohr4(rng, p[2] ? (p[2] === 'm' ? { src: 'Prova 4EE – manhã', sx: 2, sy: -8, txy: -5 } : { src: 'Prova 4EE – noite', sx: 15, sy: -18, txy: -7 }) : null);
+      else if (p[0] === 'inercia') q = qInercia(rng, p[2] ? sec(p[2] === 'm' ? 'p4m' : 'p4n') : null);
       else q = qAxial(rng);
       const sw = q.items.reduce((a, it) => a + it.w, 0);
       q.pts = p[1];
@@ -523,22 +591,32 @@
     });
   };
 
+  function parseSci(s) {
+    if (s === null || s === undefined) return NaN;
+    s = String(s).trim().replace(/\s/g, '').replace(/−/g, '-');
+    s = s.replace(/[x×*·]10\^?\(?(-?\d+)\)?$/i, 'e$1').replace(',', '.');
+    if (s === '') return NaN;
+    return Number(s);
+  }
+
   /* ---------- interface ---------- */
   RM.renderExam = function (root, mode, seed) {
     const exam = RM.buildExam(mode, seed);
     const M = RM.MODES[mode];
     let h = '<div class="card"><div class="qhead"><div><span class="pill hot">' + M.name + '</span><h2 style="margin:6px 0 0">Simulado</h2></div><div class="row"><button class="btn sm" id="exShare">🔗 Copiar link desta prova</button></div></div>' +
-      '<p class="muted" style="margin-top:8px">Para cada item, diga se está <b>correto</b> ou aponte <b>qual é o erro</b>. Na treliça, toque nas barras que estão <b>erradas</b>. No fim, clique em <b>Corrigir prova</b>.</p></div>';
+      '<p class="muted" style="margin-top:8px">' + (M.calc ? 'Resolva no papel e digite os resultados (vírgula ou ponto; para números grandes use 1,863e6 ou 1,863x10^6). Tolerância de ~1,5%. No fim, clique em <b>Corrigir prova</b>.' : 'Para cada item, diga se está <b>correto</b> ou aponte <b>qual é o erro</b>. Na treliça, toque nas barras que estão <b>erradas</b>. No fim, clique em <b>Corrigir prova</b>.') + '</p></div>';
     exam.forEach((q, qi) => {
       h += '<div class="card" id="q' + qi + '"><div class="qhead"><h2>Questão ' + (qi + 1) + ' — ' + q.title + '</h2><span class="pill">' + F(q.pts, 1) + ' pontos</span></div>' +
         '<p class="small muted">' + q.src + ' · ' + q.sub + '</p><p class="statement">' + q.statement + '</p>' +
         q.figA + '<div style="margin-top:10px">' + q.figB + '</div>' +
-        '<h3 style="margin-top:18px">Sua avaliação</h3>';
+        '<h3 style="margin-top:18px">' + (M.calc ? 'Suas respostas' : 'Sua avaliação') + '</h3>';
       q.items.forEach((it, ii) => {
         const key = 'q' + qi + 'i' + ii;
         h += '<div class="item" id="' + key + '"><h4><span>' + (ii + 1) + '. ' + it.title + '</span><span class="pts">' + F(it.pts, 2) + ' pt</span></h4>';
         if (it.type === 'choice') {
           it.options.forEach((o, oi) => { h += '<label class="opt"><input type="radio" name="' + key + '" value="' + oi + '"><span>' + o.t + '</span></label>'; });
+        } else if (it.type === 'num') {
+          h += '<div class="qgrid">' + it.fields.map((f, fi) => '<div class="qf"><label>' + f.lab + '</label><input type="text" inputmode="decimal" autocomplete="off" data-f="' + fi + '"><div class="fb"></div></div>').join('') + '</div>';
         } else {
           h += '<div class="chips">' + it.bars.map((b, bi) => '<button type="button" class="chip" data-b="' + bi + '">' + b.name + '</button>').join('') + '</div><p class="small muted" style="margin:6px 0 0">Nenhuma marcada = você acha que todas estão certas.</p>';
         }
@@ -567,6 +645,20 @@
               lab.querySelector('input').disabled = true;
             });
             if (pick >= 0 && it.options[pick].ok) got = it.pts;
+          } else if (it.type === 'num') {
+            let right = 0;
+            RM.$$('input[data-f]', box).forEach((inp, fi) => {
+              const f = it.fields[fi], v = parseSci(inp.value), fb = inp.parentNode.querySelector('.fb');
+              const tol = f.tol !== undefined && f.tol < 0.1 ? Math.max(f.tol * Math.abs(f.v), 0.06) : Math.max(0.015 * Math.abs(f.v), f.tol || 0.06);
+              const ok = !isNaN(v) && Math.abs(v - f.v) <= tol;
+              if (ok) right++;
+              inp.className = isNaN(v) ? 'bad' : ok ? 'ok' : 'bad';
+              inp.disabled = true;
+              fb.className = 'fb ' + (ok ? 'ok' : 'bad');
+              const shown = Math.abs(f.v) >= 1e4 ? RM.sci(f.v).replace(/<sup>/, '^').replace('</sup>', '') : F(f.v);
+              fb.textContent = ok ? '✓ ' + shown : (isNaN(v) ? 'em branco' : '✗') + ' · correto: ' + shown;
+            });
+            got = it.pts * right / it.fields.length;
           } else {
             let right = 0;
             RM.$$('.chip', box).forEach((c, bi) => {

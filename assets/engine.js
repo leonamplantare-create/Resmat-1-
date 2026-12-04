@@ -418,7 +418,7 @@
         if (!U.some((u) => c.nodes.has(u.n))) return;
         const side = Array.from(c.nodes).map(nm).sort().join('');
         cands.push(momentEq(model.nodes[h], c.nodes, c.members, 'ΣM<sub>' + nm(h) + '</sub> = 0 só com o lado ' + side,
-          'Na <b>rótula ' + nm(h) + '</b> a estrutura é “articulada”: ela não consegue segurar momento. Então, se olharmos <b>só o pedaço ' + side + '</b>, a soma dos momentos em torno de ' + nm(h) + ' tem que dar zero.'));
+          'As reações são sempre da <b>estrutura inteira</b>, mas a estrutura inteira só dá 3 equações e aqui temos ' + U.length + ' incógnitas. A equação que falta vem da <b>rótula ' + nm(h) + '</b>: ela é uma “dobradiça” e não transmite momento. Então “cortamos” na rótula e olhamos <b>só o pedaço ' + side + '</b>: a soma dos momentos desse pedaço em torno de ' + nm(h) + ' tem que dar zero. A força que a rótula passa de um pedaço para o outro atua <b>em cima de ' + nm(h) + '</b> (braço zero), por isso ela some da conta. O valor que sai é a reação de verdade, da viga inteira.'));
       });
     });
     const supNodes = [];
@@ -634,7 +634,11 @@
     const c = (sx + sy) / 2, a = (sx - sy) / 2;
     const R = Math.hypot(a, txy);
     let tp = 0.5 * Math.atan2(2 * txy, sx - sy) * 180 / Math.PI; // ângulo de σ1 a partir de x (anti-horário +)
-    return { c, R, s1: c + R, s2: c - R, tmax: R, thp: tp, ths: tp - 45 };
+    // forma da professora: θp1 = ½·arctg(2τxy/(σx−σy)), θp2 = θp1 + 90°
+    const tg = Math.abs(sx - sy) < 1e-12 ? Infinity : 2 * txy / (sx - sy);
+    const thp1 = Math.abs(sx - sy) < 1e-12 ? 45 * Math.sign(txy || 1) : 0.5 * Math.atan(tg) * 180 / Math.PI;
+    const sAt = (th) => c + a * Math.cos(2 * th * Math.PI / 180) + txy * Math.sin(2 * th * Math.PI / 180);
+    return { c, R, s1: c + R, s2: c - R, tmax: R, thp: tp, ths: tp - 45, tg, thp1, thp2: thp1 + 90, sAt1: sAt(thp1), sAt2: sAt(thp1 + 90) };
   };
   RM.stressRot = function (sx, sy, txy, thDeg) {
     const t = 2 * thDeg * Math.PI / 180, a = (sx - sy) / 2, c = (sx + sy) / 2;

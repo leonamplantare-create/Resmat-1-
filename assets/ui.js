@@ -3,11 +3,12 @@
   const RM = G.RM;
   const PAGES = [
     ['index.html', 'Início'],
+    ['tensoes.html', 'Tensões e Mohr'],
+    ['secoes.html', 'Inércia'],
+    ['simulado.html', 'Simulados'],
     ['vigas.html', 'Vigas'],
     ['porticos.html', 'Pórticos'],
-    ['trelicas.html', 'Treliças'],
-    ['tensoes.html', 'Tensões'],
-    ['simulado.html', 'Simulado 3EE']
+    ['trelicas.html', 'Treliças']
   ];
   RM.$ = (s, r) => (r || document).querySelector(s);
   RM.$$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -18,7 +19,7 @@
     let nav = '';
     PAGES.forEach((p) => { nav += '<a href="' + p[0] + '"' + (p[0] === active ? ' class="on"' : '') + '>' + p[1] + '</a>'; });
     top.className = 'top';
-    top.innerHTML = '<div class="top-in"><a class="brand" href="index.html">Resistência dos Materiais 1 <span class="tag">3ª EE</span></a>' +
+    top.innerHTML = '<div class="top-in"><a class="brand" href="index.html">Resistência dos Materiais 1 <span class="tag">4ª EE</span></a>' +
       '<nav class="nav">' + nav + '</nav><button class="theme-btn" id="themeBtn" title="Alternar tema claro/escuro">◐</button></div>';
     let theme = null;
     try { theme = localStorage.getItem('rm-theme'); } catch (e) { /* sem storage */ }

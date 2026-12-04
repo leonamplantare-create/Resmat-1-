@@ -46,6 +46,84 @@
   const RM = G.RM, F = RM.fmt, $ = RM.$;
   const figBox = (svg, cap) => '<div class="figbox">' + (cap ? '<div class="figcap">' + cap + '</div>' : '') + svg + '</div>';
 
+  const P = (v) => (v < 0 ? '(' + F(v) + ')' : F(v));
+  /* resolução no formato do gabarito da 4ª prova */
+  RM.mohrSteps = function (sx, sy, t) {
+    const r = RM.stress(sx, sy, t);
+    const which1 = Math.abs(r.sAt1 - r.s1) < Math.abs(r.sAt1 - r.s2) ? 'σmáx' : 'σmín';
+    let h = '<div class="eq-t">a) Planos principais</div>';
+    if (Math.abs(sx - sy) < 1e-9) h += '<div class="eq">σx = σy ⇒ tg 2θp = ∞ ⇒ 2θp = ±90° ⇒ θp1 = ' + F(r.thp1) + '°</div>';
+    else h += '<div class="eq">tg 2θp1 = 2τxy / (σx − σy) = 2 × ' + P(t) + ' / [' + F(sx) + ' − ' + P(sy) + '] = ' + F(r.tg, 3) + '</div>' +
+      '<div class="eq">2θp1 = arctg(' + F(r.tg, 3) + ') = ' + F(2 * r.thp1) + '° ⇒ <b>θp1 = ' + F(r.thp1) + '°</b> &nbsp;·&nbsp; <b>θp2 = θp1 + 90° = ' + F(r.thp2) + '°</b></div>';
+    h += '<p class="small">Para saber qual é qual: σx′(θp1) = ' + F(r.sAt1) + ' ⇒ o plano de θp1 recebe a <b>' + which1 + '</b>.</p>';
+    h += '<div class="eq-t">b) Tensões principais</div><div class="eq">σmáx,mín = (σx + σy)/2 ± √[((σx − σy)/2)² + τxy²] = (' + F(sx) + ' + ' + P(sy) + ')/2 ± √[(' + F((sx - sy) / 2) + ')² + ' + P(t) + '²]</div>' +
+      '<div class="eq">= ' + F(r.c) + ' ± ' + F(r.R) + ' ⇒ <b>σmáx = ' + F(r.s1) + ' MPa</b> · <b>σmín = ' + F(r.s2) + ' MPa</b></div>';
+    h += '<div class="eq-t">c) Cisalhamento máximo e a tensão normal correspondente</div><div class="eq"><b>τmáx = ± R = ± ' + F(r.R) + ' MPa</b> → atua junto com <b>σ′ = (σx + σy)/2 = ' + F(r.c) + ' MPa</b> (planos a 45° dos principais: θc = ' + F(r.thp1 - 45) + '° e ' + F(r.thp1 + 45) + '°)</div>';
+    h += '<div class="eq-t">d) Círculo de Mohr (τ positivo para cima)</div><div class="eq">X (σx; τxy) = (' + F(sx) + '; ' + F(t) + ') · Y (σy; −τxy) = (' + F(sy) + '; ' + F(-t) + ') · C (' + F(r.c) + '; 0) · R = ' + F(r.R) + '</div>' +
+      '<div class="eq">A (σmáx; 0) = (' + F(r.s1) + '; 0) · B (σmín; 0) = (' + F(r.s2) + '; 0) · D (' + F(r.c) + '; ' + F(r.R) + ') · E (' + F(r.c) + '; ' + F(-r.R) + ')</div>' +
+      '<p class="small muted">Ligue X a Y: a reta passa pelo centro C. O ângulo entre CX e o eixo σ é 2θp (o dobro do ângulo real no elemento).</p>';
+    return h;
+  };
+
+  /* sapata com peso próprio (Questão 1 da 4ª prova) */
+  RM.sapataSolve = function (d) {
+    const sp = d.P / d.Ap, spl = d.P / (d.bp * d.bp), q = d.gamma * d.t;
+    const As = d.P / (d.sadm - q);
+    return { sp, spl, q, As, lado: Math.sqrt(As) };
+  };
+  RM.sapataSteps = function (d) {
+    const r = RM.sapataSolve(d);
+    return '<div class="eq-t">a) Tensão no pilar</div><div class="eq">σ = P / A = ' + F(d.P) + ' kN / ' + RM.fmt(d.Ap * 1000, 3) + '×10⁻³ m² = ' + F(r.sp) + ' kN/m² = <b>' + F(r.sp / 1000) + ' MPa</b></div>' +
+      '<div class="eq-t">b) Tensão sob a placa de base</div><div class="eq">σ = P / A<sub>placa</sub> = ' + F(d.P) + ' / (' + F(d.bp) + ' × ' + F(d.bp) + ') = ' + F(r.spl) + ' kN/m² = <b>' + F(r.spl / 1000) + ' MPa</b></div>' +
+      '<div class="eq-t">c) Sapata (considerando o peso próprio)</div>' +
+      '<div class="eq">F<sub>total</sub> = P + P<sub>sapata</sub> = ' + F(d.P) + ' + γ<sub>conc</sub> × t × A<sub>sap</sub> = ' + F(d.P) + ' + ' + F(d.gamma) + ' × ' + F(d.t) + ' × A<sub>sap</sub> = ' + F(d.P) + ' + ' + F(r.q) + '·A<sub>sap</sub></div>' +
+      '<div class="eq">σ<sub>adm</sub> = F<sub>total</sub> / A<sub>sap</sub> ⇒ ' + F(d.sadm) + '·A<sub>sap</sub> = ' + F(d.P) + ' + ' + F(r.q) + '·A<sub>sap</sub> ⇒ ' + F(d.sadm - r.q) + '·A<sub>sap</sub> = ' + F(d.P) + '</div>' +
+      '<div class="eq">A<sub>sap</sub> = ' + F(d.P) + ' / ' + F(d.sadm - r.q) + ' = <b>' + F(r.As) + ' m²</b> ⇒ lado = √' + F(r.As) + ' = <b>' + F(r.lado) + ' m</b> (sapata de ' + Math.round(r.lado * 100) + ' cm × ' + Math.round(r.lado * 100) + ' cm)</div>' +
+      '<p class="small muted">Sem o peso próprio daria ' + F(d.P / d.sadm) + ' m²: o peso da sapata “come” parte da capacidade do solo, então a área tem que ser maior.</p>';
+  };
+  RM.SAPATA_EX = [
+    { id: 'm', src: 'Prova 4EE – manhã (Q1)', P: 300, Ap: 7.548e-3, bp: 0.35, gamma: 25, t: 0.30, sadm: 190 },
+    { id: 'n', src: 'Prova 4EE – noite (Q1)', P: 250, Ap: 7.548e-3, bp: 0.25, gamma: 25, t: 0.35, sadm: 175 }
+  ];
+  RM.MOHR_EX = [
+    { src: 'Prova 4EE – manhã (Q2)', sx: 2, sy: -8, t: -5, ans: 'θp = −22,5° e 67,5° · σ = 4,07 e −10,07 · τmáx = ±7,07 e σ′ = −3' },
+    { src: 'Prova 4EE – noite (Q2)', sx: 15, sy: -18, t: -7, ans: 'θp = −11,49° e 78,51° · σ = 16,42 e −19,42 · τmáx = ±17,92 e σ′ = −1,5' },
+    { src: 'Slides – Exemplos 01 e 02', sx: 40, sy: -15, t: -30, ans: 'C = 12,5 · X (40; −30) · Y (−15; 30)' },
+    { src: 'Lista 08 – Q1', sx: 110, sy: -40, t: -140, ans: '−30,91° e 59,09° · 193,82 e −123,82 · 158,82 e 35' },
+    { src: 'Lista 08 – Q2', sx: 35, sy: 200, t: 110, ans: '−26,57° e 63,43° · 255 e −20 · 137,5 e 117,5' },
+    { src: 'Lista 08 – Q3', sx: -55, sy: 70, t: -35, ans: '14,62° e 104,62° · 79,13 e −64,13 · 71,63 e 7,5' },
+    { src: 'Lista 08 – Q4', sx: 30, sy: -75, t: 60, ans: '24,41° e 114,41° · 57,23 e −102,23 · 79,73 e −22,5' }
+  ];
+
+  function mohrExamples(root) {
+    root.innerHTML = '<div class="row" style="margin-bottom:10px"><select id="meSel">' + RM.MOHR_EX.map((e, i) => '<option value="' + i + '">' + e.src + ' — σx = ' + e.sx + ', σy = ' + e.sy + ', τxy = ' + e.t + '</option>').join('') + '</select></div><div id="meBody"></div>';
+    const show = () => {
+      const e = RM.MOHR_EX[+$('#meSel').value];
+      $('#meBody').innerHTML = '<div class="lab textwide"><div>' + figBox(RM.drawElement({ sx: e.sx, sy: e.sy, txy: e.t }), 'Elemento') + figBox(RM.drawMohr(e.sx, e.sy, e.t), 'Círculo de Mohr') + '</div><div>' +
+        '<p class="note">Gabarito: ' + e.ans + '</p>' + RM.mohrSteps(e.sx, e.sy, e.t) + '</div></div>';
+    };
+    $('#meSel').onchange = show;
+    show();
+  }
+
+  function sapataLab(root) {
+    const inp = (id, v, step) => '<input type="number" id="' + id + '" value="' + v + '" step="' + (step || 'any') + '" style="width:90px">';
+    root.innerHTML = '<div class="row" style="margin-bottom:8px">' + RM.SAPATA_EX.map((e, i) => '<button class="btn sm" data-sx="' + i + '">' + e.src + '</button>').join('') + '</div>' +
+      '<div class="row" style="margin-bottom:10px;gap:14px">' +
+      '<label>P (kN) ' + inp('zP', 300) + '</label><label>A pilar (m²) ' + inp('zA', 0.007548) + '</label><label>placa (m) ' + inp('zB', 0.35) + '</label>' +
+      '<label>γ concreto (kN/m³) ' + inp('zG', 25) + '</label><label>espessura t (m) ' + inp('zT', 0.30) + '</label><label>σadm solo (kPa) ' + inp('zS', 190) + '</label></div><div id="zRes"></div>';
+    const upd = () => {
+      const d = { P: +$('#zP').value, Ap: +$('#zA').value, bp: +$('#zB').value, gamma: +$('#zG').value, t: +$('#zT').value, sadm: +$('#zS').value };
+      if (!(d.P > 0 && d.Ap > 0 && d.bp > 0 && d.sadm > d.gamma * d.t)) { $('#zRes').innerHTML = '<p class="note warn">Confira os valores (σadm tem que ser maior que γ·t).</p>'; return; }
+      $('#zRes').innerHTML = RM.sapataSteps(d);
+    };
+    RM.$$('input', root).forEach((i) => { i.oninput = upd; });
+    RM.$$('[data-sx]', root).forEach((b) => {
+      b.onclick = () => { const e = RM.SAPATA_EX[+b.dataset.sx]; $('#zP').value = e.P; $('#zA').value = e.Ap; $('#zB').value = e.bp; $('#zG').value = e.gamma; $('#zT').value = e.t; $('#zS').value = e.sadm; upd(); };
+    });
+    upd();
+  }
+
   function mohrLab(root) {
     root.innerHTML = '<div class="row" style="margin-bottom:10px">' +
       '<label>σx <input type="number" id="mSx" value="80" step="5" style="width:80px"></label>' +
@@ -61,13 +139,8 @@
       $('#mEl').innerHTML = figBox(RM.drawElement({ sx, sy, txy: t }), 'Elemento em x-y');
       $('#mEl2').innerHTML = figBox(RM.drawElement({ sx: rot.sx, sy: rot.sy, txy: rot.txy, angle: th }), 'Elemento girado θ = ' + th + '°');
       $('#mMohr').innerHTML = figBox(RM.drawMohr(sx, sy, t), 'Círculo de Mohr');
-      $('#mRes').innerHTML = '<div class="cols2"><div>' +
-        '<div class="eq">C = (σx + σy)/2 = (' + F(sx) + ' + ' + F(sy) + ')/2 = <b>' + F(r.c) + '</b></div>' +
-        '<div class="eq">R = √[((σx − σy)/2)² + τxy²] = √[' + F((sx - sy) / 2) + '² + ' + F(t) + '²] = <b>' + F(r.R) + '</b></div>' +
-        '<div class="eq">σ₁ = C + R = <b>' + F(r.s1) + '</b> &nbsp; σ₂ = C − R = <b>' + F(r.s2) + '</b></div></div><div>' +
-        '<div class="eq">τmáx = R = <b>' + F(r.R) + '</b> (planos a 45° dos principais)</div>' +
-        '<div class="eq">tg 2θp = 2τxy/(σx − σy) ⇒ θp = <b>' + F(r.thp, 1) + '°</b></div>' +
-        '<div class="eq">Girado: σx′ = ' + F(rot.sx) + ', σy′ = ' + F(rot.sy) + ', τx′y′ = ' + F(rot.txy) + ' (σx′ + σy′ = ' + F(rot.sx + rot.sy) + ' = σx + σy)</div></div></div>';
+      $('#mRes').innerHTML = RM.mohrSteps(sx, sy, t) +
+        '<div class="eq">Elemento girado θ = ' + th + '°: σx′ = ' + F(rot.sx) + ', σy′ = ' + F(rot.sy) + ', τx′y′ = ' + F(rot.txy) + ' (σx′ + σy′ = ' + F(rot.sx + rot.sy) + ' = σx + σy ✓)</div>';
     };
     ['#mSx', '#mSy', '#mT', '#mTh'].forEach((s) => { $(s).oninput = upd; });
     $('#mRnd').onclick = () => { const g = RM.genStress(RM.rng(RM.newSeed())); $('#mSx').value = g.sx; $('#mSy').value = g.sy; $('#mT').value = g.txy; $('#mTh').value = 0; upd(); };
@@ -141,7 +214,7 @@
       const g = RM.genStress(RM.rng(RM.newSeed())), r = RM.stress(g.sx, g.sy, g.txy);
       render('Estado plano: σx = <b>' + F(g.sx) + '</b>, σy = <b>' + F(g.sy) + '</b>, τxy = <b>' + F(g.txy) + '</b> MPa. Calcule:',
         figBox(RM.drawElement(g), 'Elemento'),
-        [{ lab: 'Centro C (MPa)', v: r.c, hint: '(σx+σy)/2' }, { lab: 'Raio R (MPa)', v: r.R, hint: '√[((σx−σy)/2)² + τ²]' }, { lab: 'σ₁ (MPa)', v: r.s1, hint: 'C + R' }, { lab: 'σ₂ (MPa)', v: r.s2, hint: 'C − R' }, { lab: 'τmáx (MPa)', v: r.R, hint: '= R' }, { lab: 'θp (graus)', v: r.thp, hint: '½·atan2(2τ, σx−σy): cuidado com o quadrante', tol: 0.6, d: 1 }]);
+        [{ lab: 'Centro C (MPa)', v: r.c, hint: '(σx+σy)/2' }, { lab: 'Raio R (MPa)', v: r.R, hint: '√[((σx−σy)/2)² + τ²]' }, { lab: 'σ₁ (MPa)', v: r.s1, hint: 'C + R' }, { lab: 'σ₂ (MPa)', v: r.s2, hint: 'C − R' }, { lab: 'τmáx (MPa)', v: r.R, hint: '= R' }, { lab: 'θp1 (graus)', v: r.thp1, hint: 'θp1 = ½·arctg[2τxy/(σx−σy)]', tol: 0.3, d: 2 }, { lab: 'θp2 (graus)', v: r.thp2, hint: 'θp2 = θp1 + 90°', tol: 0.3, d: 2 }]);
     };
     const newA = () => {
       const b = RM.genAxial(RM.rng(RM.newSeed())), s = RM.axialSolve(b);
@@ -157,6 +230,8 @@
     mohrLab(document.getElementById('mohrRoot'));
     axialLab(document.getElementById('axRoot'));
     trainer(document.getElementById('tRoot'));
+    if (document.getElementById('meRoot')) mohrExamples(document.getElementById('meRoot'));
+    if (document.getElementById('zRoot')) sapataLab(document.getElementById('zRoot'));
     const e2 = document.getElementById('ex2fig');
     if (e2) e2.innerHTML = figBox(RM.drawBar(RM.AXIAL_EX2), 'Exemplo 02 (slides)');
   };

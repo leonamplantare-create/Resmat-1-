@@ -347,30 +347,43 @@
     opt = opt || {};
     const r = RM.stress(sx, sy, txy);
     const c = opt.c !== undefined ? opt.c : r.c, R = opt.R !== undefined ? opt.R : r.R;
-    const W = 400, H = 300;
+    // convenção da professora: τ positivo PARA CIMA, X = (σx; τxy), Y = (σy; −τxy)
+    const W = 440, H = 340;
     const minS = Math.min(c - R, 0, sx, sy), maxS = Math.max(c + R, 0, sx, sy);
-    const span = Math.max(maxS - minS, 2 * R, 1) * 1.25;
-    const k = 300 / span;
-    const ox = 40 + (-(minS) + span * 0.1) * k;
+    const span = Math.max(maxS - minS, 2 * R, 1) * 1.3;
+    const k = Math.min(300 / span, 250 / (2 * R || 1));
+    const ox = (W - (maxS - minS) * k) / 2 - minS * k;
     const oy = H / 2;
-    const Xs = (v) => ox + v * k, Yt = (v) => oy + v * k; // τ positivo para baixo (convenção usual de Mohr)
+    const Xs = (v) => ox + v * k, Yt = (v) => oy - v * k;
+    const L = (x, y, t, anchor, dy) => text(x, y + (dy || 0), t, 'mohr-lbl', anchor || 'start');
     let s = '<svg class="fig" viewBox="0 0 ' + W + ' ' + H + '">';
-    s += '<line class="ax" x1="10" y1="' + oy + '" x2="' + (W - 10) + '" y2="' + oy + '"/>';
-    s += '<line class="ax" x1="' + Xs(0) + '" y1="10" x2="' + Xs(0) + '" y2="' + (H - 10) + '"/>';
-    s += text(W - 14, oy - 6, 'σ', 'ax-lbl', 'end') + text(Xs(0) + 8, H - 14, 'τ', 'ax-lbl', 'start');
+    s += '<line class="ax" x1="8" y1="' + oy + '" x2="' + (W - 8) + '" y2="' + oy + '"/>';
+    s += '<line class="ax" x1="' + Xs(0) + '" y1="8" x2="' + Xs(0) + '" y2="' + (H - 8) + '"/>';
+    s += text(W - 12, oy - 6, 'σ', 'ax-lbl', 'end') + text(Xs(0) + 8, 20, 'τ (+ para cima)', 'ax-lbl', 'start');
     s += '<circle class="mohr' + (opt.wrong ? ' wrong' : '') + '" cx="' + Xs(c) + '" cy="' + oy + '" r="' + (R * k) + '"/>';
-    s += '<circle class="mohr-c" cx="' + Xs(c) + '" cy="' + oy + '" r="3"/>';
+    s += '<line class="mohr-d" x1="' + Xs(c) + '" y1="' + Yt(R) + '" x2="' + Xs(c) + '" y2="' + Yt(-R) + '"/>';
+    const pt = (x, y, cls) => '<circle class="' + cls + '" cx="' + Xs(x) + '" cy="' + Yt(y) + '" r="4"/>';
+    const side = (x) => (Xs(x) > W - 130 ? 'end' : 'start'), dxs = (x) => (Xs(x) > W - 130 ? -7 : 7);
     if (opt.points !== false) {
-      const px = Xs(sx), py = Yt(txy), qx = Xs(sy), qy = Yt(-txy);
-      s += '<line class="mohr-d" x1="' + px + '" y1="' + py + '" x2="' + qx + '" y2="' + qy + '"/>';
-      const an = (x) => (x > W - 120 ? 'end' : 'start'), dx = (x) => (x > W - 120 ? -6 : 6);
-      s += '<circle class="mohr-p" cx="' + px + '" cy="' + py + '" r="4"/>' + text(px + dx(px), py + (txy >= 0 ? 16 : -8), 'X (' + f2(sx) + '; ' + f2(txy) + ')', 'mohr-lbl', an(px));
-      s += '<circle class="mohr-p" cx="' + qx + '" cy="' + qy + '" r="4"/>' + text(qx + dx(qx), qy + (txy >= 0 ? -8 : 16), 'Y (' + f2(sy) + '; ' + f2(-txy) + ')', 'mohr-lbl', an(qx));
+      s += '<line class="mohr-d" x1="' + Xs(sx) + '" y1="' + Yt(txy) + '" x2="' + Xs(sy) + '" y2="' + Yt(-txy) + '"/>';
+      s += pt(sx, txy, 'mohr-p') + L(Xs(sx) + dxs(sx), Yt(txy), 'X (' + f2(sx) + '; ' + f2(txy) + ')', side(sx), txy >= 0 ? -8 : 16);
+      s += pt(sy, -txy, 'mohr-p') + L(Xs(sy) + dxs(sy), Yt(-txy), 'Y (' + f2(sy) + '; ' + f2(-txy) + ')', side(sy), -txy >= 0 ? -8 : 16);
+      // ângulo 2θ entre CX e o eixo σ
+      const a2 = Math.atan2(txy, sx - c);
+      const rr = Math.min(28, R * k * 0.5);
+      if (Math.abs(a2) > 0.03 && Math.abs(Math.abs(a2) - Math.PI) > 0.03) {
+        const ref = Math.abs(a2) > Math.PI / 2 ? Math.PI : 0;
+        const x1 = Xs(c) + rr * Math.cos(ref), y1 = oy, x2 = Xs(c) + rr * Math.cos(a2), y2 = oy - rr * Math.sin(a2);
+        s += '<path class="mohr-arc" d="M ' + x1 + ' ' + y1 + ' A ' + rr + ' ' + rr + ' 0 0 ' + ((a2 > 0) === (ref === 0) ? 0 : 1) + ' ' + x2 + ' ' + y2 + '"/>';
+        const am = (ref + ((ref === Math.PI && a2 < 0) ? a2 + 2 * Math.PI : a2)) / 2;
+        s += L(Xs(c) + (rr + 14) * Math.cos(am), oy - (rr + 14) * Math.sin(am) + 4, '2θp = ' + f2(Math.abs((ref === 0 ? a2 : Math.PI - Math.abs(a2)) * 180 / Math.PI)) + '°', 'middle');
+      }
     }
-    s += '<circle class="mohr-q" cx="' + Xs(c + R) + '" cy="' + oy + '" r="4"/>' + text(Xs(c + R) + 4, oy + 16, 'σ₁', 'mohr-lbl', 'start');
-    s += '<circle class="mohr-q" cx="' + Xs(c - R) + '" cy="' + oy + '" r="4"/>' + text(Xs(c - R) - 4, oy + 16, 'σ₂', 'mohr-lbl', 'end');
-    s += text(Xs(c), oy - R * k - 6, 'τmáx = ' + f2(R), 'mohr-lbl');
-    s += text(Xs(c), oy + 16, 'C = ' + f2(c), 'mohr-lbl');
+    s += pt(c + R, 0, 'mohr-q') + L(Xs(c + R) + 5, oy, 'A (' + f2(c + R) + '; 0)', Xs(c + R) > W - 110 ? 'end' : 'start', 16);
+    s += pt(c - R, 0, 'mohr-q') + L(Xs(c - R) - 5, oy, 'B (' + f2(c - R) + '; 0)', Xs(c - R) < 110 ? 'start' : 'end', 16);
+    s += '<circle class="mohr-c" cx="' + Xs(c) + '" cy="' + oy + '" r="3.5"/>' + L(Xs(c) + 5, oy, 'C (' + f2(c) + '; 0)', 'start', -6);
+    s += pt(c, R, 'mohr-pt') + L(Xs(c) + 6, Yt(R), 'D (' + f2(c) + '; ' + f2(R) + ')', 'start', -4);
+    s += pt(c, -R, 'mohr-pt') + L(Xs(c) + 6, Yt(-R), 'E (' + f2(c) + '; ' + f2(-R) + ')', 'start', 14);
     s += '</svg>';
     return s;
   };

@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Simulado 3EE · Resmat 1</title>
+<title>Simulados · Resmat 1</title>
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <header id="top"></header>
 <div class="wrap">
-  <h1>Simulado da 3ª EE: ache o erro</h1>
-  <p class="lead">Na 3ª prova a professora entregou estruturas <b>já resolvidas</b>, com erros plantados, e pediu para <b>avaliar, identificar erros e acertos e explicar</b>. Aqui cada simulado é gerado na hora com estruturas novas: viga, pórtico, treliça, estado de tensões e tensão-deformação.</p>
+  <h1>Simulados: 4ª EE e 3ª EE</h1>
+  <p class="lead"><b>4ª EE</b>: prova de calcular, com pilar/sapata, estado plano + Mohr e momento de inércia. Você digita os resultados e o site corrige com a resolução no formato do gabarito. <b>3ª EE</b>: “ache o erro”, com estruturas já resolvidas e erros plantados. Cada simulado é gerado na hora, com valores novos.</p>
 
   <div class="card">
     <h2>Escolha o tipo de prova</h2>
@@ -19,6 +19,25 @@
   </div>
 
   <div id="exam"></div>
+
+  <div class="card">
+    <h2>Como foi a 4ª EE (2026.1)</h2>
+    <div class="cols2">
+      <div>
+        <h3>Q1: tensão (pilar, placa e sapata)</h3>
+        <p class="small">σ = P/A no pilar, σ = P/(b×b) sob a placa e sapata com peso próprio: σadm·A = P + γ·t·A.</p>
+      </div>
+      <div>
+        <h3>Q2: estado plano de tensões</h3>
+        <p class="small">(a) θp1 e θp2; (b) σmáx e σmín; (c) τmáx e σ′; (d) círculo de Mohr com X, Y, A, B, C, D, E.</p>
+      </div>
+      <div>
+        <h3>Q3: momento de inércia (4,0)</h3>
+        <p class="small">Seção em L (manhã, cm) ou Z (noite, mm): tabela A·x·y para o CG e eixos paralelos para Ix e Iy.</p>
+      </div>
+    </div>
+    <p class="small muted">Os pontos de Q1 e Q2 não aparecem no gabarito; o simulado usa 3,0 + 3,0 + 4,0.</p>
+  </div>
 
   <div class="card">
     <h2>Como a professora corrige (3EE 2026.1)</h2>
@@ -48,18 +67,19 @@
 <script src="assets/data.js"></script>
 <script src="assets/draw.js"></script>
 <script src="assets/gen.js"></script>
-<script src="assets/tensao.js"></script>
 <script src="assets/ui.js"></script>
+<script src="assets/tensao.js"></script>
+<script src="assets/section.js"></script>
 <script src="assets/sim.js"></script>
 <script>
 RM.shell('simulado.html');
 (function () {
   const modes = document.getElementById('modes');
-  const order = ['3ee', 'full', 'p3m', 'p3n', 'viga', 'portico', 'trelica', 'tensao', 'axial'];
+  const order = ['4ee', 'p4m', 'p4n', 'inercia', 'mohr4', 'sapata', '3ee', 'full', 'p3m', 'p3n', 'viga', 'portico', 'trelica', 'tensao', 'axial'];
   modes.innerHTML = order.map((k) => {
     const m = RM.MODES[k];
     return '<button class="tile" data-m="' + k + '" style="text-align:left;cursor:pointer;font:inherit;color:inherit">' +
-      '<span class="pill' + (k === '3ee' ? ' hot' : m.fixed ? ' new' : '') + '">' + (k === '3ee' ? 'Recomendado' : m.fixed ? 'Prova real' : 'Treino focado') + '</span>' +
+      '<span class="pill' + (k === '4ee' ? ' hot' : m.fixed ? ' new' : '') + '">' + (k === '4ee' ? 'Recomendado p/ 4ª prova' : m.fixed ? 'Prova real' : (m.calc ? '4ª EE · ' : '3ª EE · ') + 'treino focado') + '</span>' +
       '<h3>' + m.name + '</h3><p>' + m.desc + '</p></button>';
   }).join('');
   const exam = document.getElementById('exam');

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centroide e Inércia · Resmat 1</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <div class="layout">
+    <aside class="side">
+      <h4>Centroide e inércia</h4>
+      <a href="#resumo">Resumo</a>
+      <a href="#tabelas">Tabelas</a>
+      <a href="#exemplos">Exemplos</a>
+      <a href="#lab">Passo a passo</a>
+      <a href="#treino">Treino</a>
+      <a href="#calc">Calculadora</a>
+      <h4>Outros assuntos</h4>
+      <a href="tensoes.html">Tensões e Mohr</a>
+      <a href="simulado.html">Simulados</a>
+      <a href="vigas.html">Vigas</a>
+      <a href="porticos.html">Pórticos</a>
+      <a href="trelicas.html">Treliças</a>
+    </aside>
+    <main>
+      <h1>Centroide e momento de inércia</h1>
+      <p class="lead">Na 4ª prova, a <b>Questão 3 (4,0 pontos)</b> pediu o momento de inércia de uma seção assimétrica em relação aos eixos baricêntricos x e y. Na manhã era um “L” em cm; na noite, um “Z” em mm. O gabarito usa sempre as mesmas <b>duas tabelas</b>, e é esse formato que o site segue.</p>
+
+      <section class="card" id="resumo">
+        <h2>Roteiro da questão (do jeito do gabarito)</h2>
+        <div class="cols2">
+          <div>
+            <h3>1. Centroide</h3>
+            <ol class="tight">
+              <li>Divida a seção em retângulos (e triângulos/círculos) e numere.</li>
+              <li>Para cada peça: <b>A</b>, <b>x</b> e <b>y</b> do centroide dela (medidos da origem de referência).</li>
+              <li>Monte a tabela <b>A · x · xA · y · yA</b> e some.</li>
+            </ol>
+            <div class="eq">x̄ = Σ(x·A) / ΣA &nbsp;&nbsp; ȳ = Σ(y·A) / ΣA</div>
+            <p class="small muted">Furo ou recorte entra com <b>área negativa</b> (Atividade 04).</p>
+          </div>
+          <div>
+            <h3>2. Momento de inércia (eixos paralelos)</h3>
+            <div class="eq">Ix = ΣIxc + ΣA·dy² &nbsp;&nbsp; com dy = y<sub>peça</sub> − ȳ</div>
+            <div class="eq">Iy = ΣIyc + ΣA·dx² &nbsp;&nbsp; com dx = x<sub>peça</sub> − x̄</div>
+            <ul class="tight small">
+              <li>Retângulo: <b>Ixc = b·h³/12</b> (h é a altura, vertical) e <b>Iyc = h·b³/12</b>.</li>
+              <li>O d é medido <b>até o CG da seção inteira</b>, não até a origem.</li>
+              <li>O sinal de d não importa (vai ao quadrado), mas o sinal da <b>área</b> dos vazios importa.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Para que serve</h3>
+            <p>O momento de inércia mede como o material está <b>espalhado</b> em torno do eixo. Quanto mais longe do CG, maior o I e mais rígida a seção na flexão (σ = M·y/I). Por isso o perfil I é eficiente: as mesas ficam longe do centro.</p>
+          </div>
+          <div>
+            <h3>Unidades</h3>
+            <ul class="tight">
+              <li>A em cm², x̄ e ȳ em cm, I em <b>cm⁴</b>.</li>
+              <li>1 cm⁴ = 10⁴ mm⁴. Na prova da noite: 6,295 × 10⁷ mm⁴ = <b>6,295 × 10³ cm⁴</b>.</li>
+              <li>Use notação científica como no gabarito: 1,863 × 10⁶.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="tabelas">
+        <h2>Tabelas que a professora fornece</h2>
+        <div class="cols2">
+          <div>
+            <h3>Centroides de áreas simples</h3>
+            <table class="tbl">
+              <tr><th>Forma</th><th>x̄</th><th>ȳ</th><th>Área</th></tr>
+              <tr><td>Retângulo</td><td>b/2</td><td>h/2</td><td>b·h</td></tr>
+              <tr><td>Triângulo (do ângulo reto)</td><td>b/3</td><td>h/3</td><td>b·h/2</td></tr>
+              <tr><td>Semicírculo</td><td>0</td><td>4r/3π</td><td>π·r²/2</td></tr>
+              <tr><td>Quadrante de círculo</td><td>4r/3π</td><td>4r/3π</td><td>π·r²/4</td></tr>
+              <tr><td>Segmento parabólico</td><td>5b/8</td><td>2h/5</td><td>2bh/3</td></tr>
+              <tr><td>Complemento de segm. parabólico</td><td>3b/4</td><td>3h/10</td><td>bh/3</td></tr>
+            </table>
+          </div>
+          <div>
+            <h3>Momentos de inércia (no próprio CG)</h3>
+            <table class="tbl">
+              <tr><th>Forma</th><th>Ix</th></tr>
+              <tr><td>Retângulo</td><td>b·h³/12</td></tr>
+              <tr><td>Triângulo</td><td>b·h³/36</td></tr>
+              <tr><td>Círculo</td><td>π·r⁴/4 = π·d⁴/64</td></tr>
+              <tr><td>Coroa circular</td><td>π·(D⁴ − d⁴)/64</td></tr>
+              <tr><td>Semicírculo</td><td>r⁴·(π/8 − 8/9π) ≈ 0,11·r⁴</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="exemplos">
+        <h2>Exemplos (provas, listas, atividade e slides)</h2>
+        <div class="grid" id="secGrid"></div>
+      </section>
+
+      <section class="card" id="lab">
+        <h2>Passo a passo</h2>
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <div><div class="pill new" id="secSrc"></div><h3 id="secTitle" style="margin:6px 0 0"></h3></div>
+          <div class="row"><select id="secTpl"><option value="">Forma: qualquer</option><option value="L">L</option><option value="T">T</option><option value="I">I</option><option value="Z">Z</option><option value="U">U</option><option value="furo">com vazio</option></select><button class="btn sm" id="secRnd">🎲 Aleatória</button></div>
+        </div>
+        <div class="lab textwide" id="secLab">
+          <div class="sfig"></div>
+          <div><div class="stepbox"><div class="k"></div><div class="sbody"></div></div>
+            <div class="dots"></div>
+            <div class="row"><button class="btn" id="secPrev">◀ Anterior</button><button class="btn pri" id="secNext">Próximo ▶</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="treino">
+        <h2>Treino corrigido</h2>
+        <div id="secTrain"></div>
+      </section>
+
+      <section class="card" id="calc">
+        <h2>Calculadora de seção composta</h2>
+        <p class="muted">Monte qualquer seção com retângulos e triângulos (cheios ou vazios) e veja as tabelas completas. Já vem com o “L” da prova da manhã.</p>
+        <div id="secCalc"></div>
+      </section>
+      <footer>Baseado nos slides “CG e Inércia”, nas tabelas, na Lista 09, na Atividade 04 e na 4ª avaliação de Resistência dos Materiais 1 (POLI/UPE, 2026.1).</footer>
+    </main>
+  </div>
+</div>
+<script src="assets/engine.js"></script>
+<script src="assets/ui.js"></script>
+<script src="assets/section.js"></script>
+<script>RM.shell('secoes.html'); RM.initSecoes();</script>
+</body>
+</html>
