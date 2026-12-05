@@ -148,7 +148,7 @@
 
   /* ---------- gerador ---------- */
   RM.genSection = function (rng, tpl) {
-    tpl = tpl || rng.pick(['L', 'L', 'T', 'I', 'Z', 'U', 'furo']);
+    tpl = tpl || rng.pick(['L', 'T', 'I', 'Z', 'U', 'furo', 'caixao', 'furo2', 'Isub', 'escada', 'cruz', 'Iassim']);
     const big = rng.chance(0.4);
     const m = big ? 10 : 1, unit = big ? 'mm' : 'cm';
     const p = (a) => rng.pick(a) * m;
@@ -170,10 +170,42 @@
     } else if (tpl === 'U') {
       const B = p([8, 10, 12]), H = p([6, 8, 10]), t = p([1, 2]);
       pieces = [R(0, 0, B, t), R(0, t, t, H - t), R(B - t, t, t, H - t)]; title = 'Seção U';
-    } else {
+    } else if (tpl === 'furo') {
       const B = p([6, 8, 10]), H = p([6, 8, 10]), b = p([2, 3]), h = p([1, 2, 3]);
       const hx = rng.pick([0, (B - b) / 2, B - b]), hy = rng.pick([m, (H - h) / 2]);
       pieces = [R(0, 0, B, H), R(hx, hy, b, h, -1)]; title = 'Retângulo com vazio';
+    } else if (tpl === 'caixao') {
+      const B = p([8, 10, 12]), H = p([8, 10, 12]), t = p([1, 2]);
+      pieces = [R(0, 0, B, H), R(t, t, B - 2 * t, H - 2 * t, -1)]; title = 'Seção caixão (subtração)';
+    } else if (tpl === 'furo2') {
+      const B = p([10, 12, 14]), H = p([8, 10, 12]);
+      const bh = p([2, 3]), hh = p([2, 3]);
+      const gap = p([1, 2]);
+      const x1 = rng.pick([m, 2 * m]), x2 = x1 + bh + gap;
+      const yh = rng.pick([m, (H - hh) / 2]);
+      pieces = [R(0, 0, B, H), R(x1, yh, bh, hh, -1), R(x2, yh, bh, hh, -1)]; title = 'Retângulo com 2 vazios';
+    } else if (tpl === 'Isub') {
+      const B = p([8, 10, 12]), H = p([8, 10, 12]), tf = p([1, 2]), tw = p([2, 3]);
+      const bcut = (B - tw) / 2;
+      pieces = [R(0, 0, B, H), R(0, tf, bcut, H - 2 * tf, -1), R(B - bcut, tf, bcut, H - 2 * tf, -1)]; title = 'Perfil I (por subtração)';
+    } else if (tpl === 'escada') {
+      const t = p([2, 3]), w1 = p([4, 5, 6]), w2 = p([3, 4, 5]), w3 = p([2, 3, 4]), w4 = p([1, 2, 3]);
+      pieces = [R(0, 0, w1, t), R(0, t, w2, t), R(0, 2 * t, w3, t), R(0, 3 * t, w4, t)]; title = 'Seção escada (4 peças)';
+    } else if (tpl === 'cruz') {
+      const B = p([10, 12, 14]), H = p([10, 12, 14]), tw = p([3, 4]), tf = p([3, 4]);
+      const bx = (B - tw) / 2, by = (H - tf) / 2;
+      pieces = [R(0, 0, B, H), R(0, 0, bx, by, -1), R(B - bx, 0, bx, by, -1), R(0, H - by, bx, by, -1), R(B - bx, H - by, bx, by, -1)];
+      title = 'Seção cruz (5 peças, subtração)';
+    } else if (tpl === 'Iassim') {
+      const b1 = p([10, 12]), t1 = p([2, 3]), tw = p([2, 3]), hw = p([6, 8, 10]), b2 = p([6, 8]), t2 = p([2, 3]);
+      const off = rng.pick([0, m, 2 * m]);
+      pieces = [R(-b1 / 2, 0, b1, t1), R(-tw / 2, t1, tw, hw), R(-b2 / 2 + off, t1 + hw, b2, t2),
+        R(rng.chance(0.5) ? -b1 / 2 : b1 / 2 - p([2, 3]), t1, p([2, 3]), hw / 2)];
+      title = 'I assimétrico (4 peças)';
+    } else if (tpl === 'dificil') {
+      return RM.genSection(rng, rng.pick(['caixao', 'furo2', 'Isub', 'escada', 'cruz', 'Iassim']));
+    } else {
+      return RM.genSection(rng, rng.pick(['caixao', 'furo2', 'Isub', 'escada', 'cruz', 'Iassim']));
     }
     return { pieces, unit, title, sol: RM.sectionSolve(pieces) };
   };
