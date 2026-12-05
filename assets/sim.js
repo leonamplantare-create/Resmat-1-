@@ -546,7 +546,7 @@
     ];
     return {
       kind: 'inercia', title: 'Momento de inércia', src: ex.src, sub: ex.title,
-      statement: 'Determine o momento de inércia da seção transversal de uma viga em relação aos eixos baricêntricos x e y (cotas em ' + u + '; use a origem de referência marcada). Dica: pode digitar 1,863e6 ou 1,863x10^6.' + RM.tablesHTML(),
+      statement: 'Determine o momento de inércia da seção transversal de uma viga em relação aos eixos baricêntricos x e y (cotas em ' + u + '; use a origem de referência marcada). Pode digitar 62952101, 62.952.101,33, 6,295e7 ou 6,295x10^7.' + RM.tablesHTML(),
       items, figA: '<div class="figA">' + figBox(RM.drawSection(ex.pieces, null, { unit: u }), 'Seção') + '</div>', figB: '',
       figC: '<div class="figA">' + figBox(RM.drawSection(ex.pieces, sol, { unit: u }), 'CG e eixos baricêntricos') + '</div>'
     };
@@ -607,13 +607,7 @@
     });
   };
 
-  function parseSci(s) {
-    if (s === null || s === undefined) return NaN;
-    s = String(s).trim().replace(/\s/g, '').replace(/−/g, '-');
-    s = s.replace(/[x×*·]10\^?\(?(-?\d+)\)?$/i, 'e$1').replace(',', '.');
-    if (s === '') return NaN;
-    return Number(s);
-  }
+  function parseSci(s) { return RM.parse(s); }
 
   /* ---------- interface ---------- */
   RM.renderExam = function (root, mode, seed) {

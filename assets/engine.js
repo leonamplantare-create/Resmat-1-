@@ -15,11 +15,25 @@
     if (Math.abs(v) < 0.5 * Math.pow(10, -d)) v = 0;
     return v.toFixed(d).replace('.', ',');
   };
+  // aceita: 62952101 · 62952101,33 · 62.952.101,33 · 6,295e7 · 6,295x10^7 · 6,295·10⁷
   RM.parse = function (s) {
     if (s === null || s === undefined) return NaN;
-    s = String(s).trim().replace(/\s/g, '').replace('−', '-').replace(',', '.');
-    if (s === '') return NaN;
-    return Number(s);
+    s = String(s).trim().replace(/\s/g, '').replace(/[−–]/g, '-');
+    const sup = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-' };
+    s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/g, (c) => sup[c]);
+    let exp = 0;
+    const m = s.match(/^(.*?)[x×*·]10\^?\(?(-?\d+)\)?$/i);
+    if (m) { s = m[1]; exp = Number(m[2]); }
+    const e = s.match(/^(.*?)[eE](-?\d+)$/);
+    if (e) { s = e[1]; exp += Number(e[2]); }
+    if (s === '' || s === '-') return NaN;
+    const nd = (s.match(/\./g) || []).length, nc = (s.match(/,/g) || []).length;
+    if (nd && nc) s = s.replace(/\./g, '').replace(',', '.');      // 62.952.101,33
+    else if (nd > 1) s = s.replace(/\./g, '');                       // 62.952.101
+    else if (nc > 1) s = s.replace(/,/g, '');                        // 62,952,101
+    else if (nc === 1) s = s.replace(',', '.');                       // 101,33
+    if (!/^-?\d*\.?\d+$|^-?\d+\.$/.test(s)) return NaN;
+    return Number(s) * Math.pow(10, exp);
   };
   RM.rng = function (seed) { // mulberry32
     let a = seed >>> 0;

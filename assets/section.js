@@ -231,7 +231,7 @@
     const trLoad = (ex) => {
       const sol = RM.sectionSolve(ex.pieces), u = ex.unit;
       tf = [{ lab: 'x̄ (' + u + ')', v: sol.xb }, { lab: 'ȳ (' + u + ')', v: sol.yb }, { lab: 'Ix (' + u + '⁴)', v: sol.Ix }, { lab: 'Iy (' + u + '⁴)', v: sol.Iy }];
-      tr.innerHTML = '<div class="lab textwide"><div>' + figBox(RM.drawSection(ex.pieces, null, { unit: u }), ex.src + ' · ' + ex.title) + '</div><div><p class="small muted">Calcule em relação aos eixos baricêntricos. Pode digitar 1,863e6 ou 1863000.</p>' + RM.tablesHTML() + '<div class="qgrid" style="margin-top:8px">' +
+      tr.innerHTML = '<div class="lab textwide"><div>' + figBox(RM.drawSection(ex.pieces, null, { unit: u }), ex.src + ' · ' + ex.title) + '</div><div><p class="small muted">Calcule em relação aos eixos baricêntricos. Pode digitar do jeito que quiser: 62952101 · 62.952.101,33 · 6,295e7 · 6,295x10^7.</p>' + RM.tablesHTML() + '<div class="qgrid" style="margin-top:8px">' +
         tf.map((f, i) => '<div class="qf"><label>' + f.lab + '</label><input type="text" data-i="' + i + '" autocomplete="off"><div class="fb" id="sfb' + i + '"></div></div>').join('') +
         '</div><div class="row" style="margin-top:10px"><button class="btn pri" id="sChk">Corrigir</button><button class="btn" id="sShow">Ver respostas</button><button class="btn" id="sRnd">🎲 Nova seção</button></div><div id="sMsg"></div></div></div><div id="sAfter"></div>';
       const chk = (rev) => {
