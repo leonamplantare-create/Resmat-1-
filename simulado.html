@@ -18,6 +18,13 @@
     <div id="hist" class="small muted" style="margin-top:12px"></div>
   </div>
 
+  <div class="card" id="custom">
+    <h2>Monte sua prova</h2>
+    <p class="muted">Escolha quantas questões de cada assunto. A nota vale 10 e é dividida igualmente. Cada vez que gerar, os valores e as estruturas mudam: dá para treinar sem fim.</p>
+    <div class="qgrid" id="cTopics"></div>
+    <div class="row" style="margin-top:12px"><button class="btn pri" id="cGo">Gerar minha prova</button><span class="small" id="cMsg"></span></div>
+  </div>
+
   <div id="exam"></div>
 
   <div class="card">
@@ -85,19 +92,32 @@ RM.shell('simulado.html');
   const exam = document.getElementById('exam');
   function start(mode, seed) {
     seed = seed || RM.newSeed();
-    history.replaceState(null, '', '#mode=' + mode + '&seed=' + seed);
+    history.replaceState(null, '', '#mode=' + mode + (mode === 'custom' ? '&parts=' + RM.customStr : '') + '&seed=' + seed);
     RM.renderExam(exam, mode, seed);
     exam.scrollIntoView({ behavior: 'smooth' });
   }
   RM.$$('[data-m]', modes).forEach((b) => { b.onclick = () => start(b.dataset.m); });
+  const ct = document.getElementById('cTopics');
+  ct.innerHTML = RM.CUSTOM_TOPICS.map((t) => '<div class="qf"><label>' + t[1] + '</label><select data-c="' + t[0] + '">' + [0, 1, 2, 3, 4].map((n) => '<option value="' + n + '"' + (t[2] && n === 1 ? ' selected' : '') + '>' + n + (n === 1 ? ' questão' : ' questões') + '</option>').join('') + '</select></div>').join('');
+  document.getElementById('cGo').onclick = () => {
+    const list = RM.$$('[data-c]', ct).map((s) => [s.dataset.c, +s.value]);
+    const n = RM.setCustom(list);
+    if (!n) { document.getElementById('cMsg').textContent = 'Escolha pelo menos 1 questão.'; return; }
+    document.getElementById('cMsg').textContent = '';
+    start('custom');
+  };
   RM.renderHist = function () {
     let h = [];
     try { h = JSON.parse(localStorage.getItem('rm-hist') || '[]'); } catch (e) { h = []; }
-    document.getElementById('hist').innerHTML = h.length ? 'Suas últimas notas (neste navegador): ' + h.slice(0, 8).map((x) => RM.MODES[x.mode].name + ' <b>' + RM.fmt(x.nota, 1) + '</b>').join(' · ') : '';
+    document.getElementById('hist').innerHTML = h.length ? 'Suas últimas notas (neste navegador): ' + h.slice(0, 8).map((x) => (RM.MODES[x.mode] || { name: 'Prova personalizada' }).name + ' <b>' + RM.fmt(x.nota, 1) + '</b>').join(' · ') : '';
   };
   RM.renderHist();
   const hp = RM.hashParams();
-  if (hp.mode && RM.MODES[hp.mode]) start(hp.mode, +hp.seed || undefined);
+  if (hp.mode === 'custom' && hp.parts) {
+    const list = hp.parts.split(',').map((x) => { const q = x.split('.'); return [q[0], +q[1] || 0]; }).filter((x) => RM.CUSTOM_TOPICS.some((t) => t[0] === x[0]));
+    RM.$$('[data-c]', ct).forEach((sel) => { const f = list.find((x) => x[0] === sel.dataset.c); sel.value = f ? Math.min(f[1], 4) : 0; });
+    if (RM.setCustom(list)) start('custom', +hp.seed || undefined);
+  } else if (hp.mode && RM.MODES[hp.mode] && hp.mode !== 'custom') start(hp.mode, +hp.seed || undefined);
 })();
 </script>
 </body>

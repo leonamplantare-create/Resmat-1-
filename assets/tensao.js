@@ -32,8 +32,23 @@
   };
   RM.AXIAL_EX2 = { segs: [{ name: 'AB', L: 250, d: 30, E: 200, mat: 'aço' }, { name: 'BC', L: 300, d: 50, E: 105, mat: 'latão' }], loads: [{ at: 0, P: 30 }, { at: 1, P: 40 }] };
 
-  RM.genStress = function (rng) {
+  RM.genStress = function (rng, kind) {
     let sx, sy, t;
+    if (kind && kind !== 'any') {
+      for (let k = 0; k < 200; k++) {
+        const small = kind === 'prova';
+        sx = small ? rng.int(-20, 20) : rng.int(-8, 12) * 10;
+        sy = small ? rng.int(-20, 20) : rng.int(-8, 10) * 10;
+        t = small ? rng.int(-9, 9) : rng.int(-6, 6) * 10;
+        if (t === 0 || sx === sy) continue;
+        if (kind === 'tneg' && t >= 0) continue;
+        if (kind === 'tpos' && t <= 0) continue;
+        if (kind === 'ymaior' && sy <= sx) continue;
+        if (kind === 'comp' && (sx >= 0 || sy >= 0)) continue;
+        if (kind === 'trac' && (sx <= 0 || sy <= 0)) continue;
+        return { sx, sy, txy: t };
+      }
+    }
     do {
       sx = rng.int(-8, 12) * 10; sy = rng.int(-8, 10) * 10; t = rng.int(-6, 6) * 10;
     } while (t === 0 || Math.abs(sx - sy) < 1e-9);
@@ -51,17 +66,34 @@
   RM.mohrSteps = function (sx, sy, t) {
     const r = RM.stress(sx, sy, t);
     const which1 = Math.abs(r.sAt1 - r.s1) < Math.abs(r.sAt1 - r.s2) ? 'σmáx' : 'σmín';
-    let h = '<div class="eq-t">a) Planos principais</div>';
+    const half = (sx - sy) / 2;
+    let h = '<div class="eq-t">0) Leia o desenho e anote os 3 números (com sinal!)</div><ul class="tight small">' +
+      '<li><b>σx = ' + F(sx) + '</b>: é a seta na face da <b>direita</b>, perpendicular a ela. ' + (sx > 0 ? 'Seta <b>saindo</b> da face = puxando = <b>tração (+)</b>.' : sx < 0 ? 'Seta <b>entrando</b> na face = empurrando = <b>compressão (−)</b>.' : 'Não há seta: σx = 0.') + '</li>' +
+      '<li><b>σy = ' + F(sy) + '</b>: é a seta na face de <b>cima</b>. ' + (sy > 0 ? 'Saindo = tração (+).' : sy < 0 ? 'Entrando = compressão (−).' : 'Não há seta: σy = 0.') + '</li>' +
+      '<li><b>τxy = ' + F(t) + '</b>: é a seta “deitada” sobre a face da <b>direita</b>. ' + (t > 0 ? 'Aponta para <b>cima</b> ⇒ positivo.' : 'Aponta para <b>baixo</b> ⇒ negativo.') + ' (As 4 setas de τ formam um “giro”; basta olhar a da face da direita.)</li></ul>';
+    h += '<div class="eq-t">a) Planos principais</div><p class="small"><b>O que é:</b> girando o quadradinho, existe uma posição em que o cisalhamento some (τ = 0) e só sobram tensões normais. Esses giros são os <b>planos principais</b>. Sempre são dois, a 90° um do outro.</p>';
     if (Math.abs(sx - sy) < 1e-9) h += '<div class="eq">σx = σy ⇒ tg 2θp = ∞ ⇒ 2θp = ±90° ⇒ θp1 = ' + F(r.thp1) + '°</div>';
-    else h += '<div class="eq">tg 2θp1 = 2τxy / (σx − σy) = 2 × ' + P(t) + ' / [' + F(sx) + ' − ' + P(sy) + '] = ' + F(r.tg, 3) + '</div>' +
+    else h += '<div class="eq">tg 2θp1 = 2·τxy / (σx − σy) = 2 × ' + P(t) + ' / [' + F(sx) + ' − ' + P(sy) + '] = ' + F(2 * t) + ' / ' + F(sx - sy) + ' = ' + F(r.tg, 3) + '</div>' +
+      '<p class="small">Na calculadora (modo <b>graus</b>): tecla tan⁻¹ (arctg) do número acima. Isso dá <b>2θ</b>; divida por 2.</p>' +
       '<div class="eq">2θp1 = arctg(' + F(r.tg, 3) + ') = ' + F(2 * r.thp1) + '° ⇒ <b>θp1 = ' + F(r.thp1) + '°</b> &nbsp;·&nbsp; <b>θp2 = θp1 + 90° = ' + F(r.thp2) + '°</b></div>';
-    h += '<p class="small">Para saber qual é qual: σx′(θp1) = ' + F(r.sAt1) + ' ⇒ o plano de θp1 recebe a <b>' + which1 + '</b>.</p>';
-    h += '<div class="eq-t">b) Tensões principais</div><div class="eq">σmáx,mín = (σx + σy)/2 ± √[((σx − σy)/2)² + τxy²] = (' + F(sx) + ' + ' + P(sy) + ')/2 ± √[(' + F((sx - sy) / 2) + ')² + ' + P(t) + '²]</div>' +
-      '<div class="eq">= ' + F(r.c) + ' ± ' + F(r.R) + ' ⇒ <b>σmáx = ' + F(r.s1) + ' MPa</b> · <b>σmín = ' + F(r.s2) + ' MPa</b></div>';
-    h += '<div class="eq-t">c) Cisalhamento máximo e a tensão normal correspondente</div><div class="eq"><b>τmáx = ± R = ± ' + F(r.R) + ' MPa</b> → atua junto com <b>σ′ = (σx + σy)/2 = ' + F(r.c) + ' MPa</b> (planos a 45° dos principais: θc = ' + F(r.thp1 - 45) + '° e ' + F(r.thp1 + 45) + '°)</div>';
-    h += '<div class="eq-t">d) Círculo de Mohr (τ positivo para cima)</div><div class="eq">X (σx; τxy) = (' + F(sx) + '; ' + F(t) + ') · Y (σy; −τxy) = (' + F(sy) + '; ' + F(-t) + ') · C (' + F(r.c) + '; 0) · R = ' + F(r.R) + '</div>' +
-      '<div class="eq">A (σmáx; 0) = (' + F(r.s1) + '; 0) · B (σmín; 0) = (' + F(r.s2) + '; 0) · D (' + F(r.c) + '; ' + F(r.R) + ') · E (' + F(r.c) + '; ' + F(-r.R) + ')</div>' +
-      '<p class="small muted">Ligue X a Y: a reta passa pelo centro C. O ângulo entre CX e o eixo σ é 2θp (o dobro do ângulo real no elemento).</p>';
+    h += '<p class="small">Ângulo negativo = giro no sentido horário; positivo = anti-horário. Para saber qual plano recebe a maior tensão, jogue θp1 na fórmula do giro: σx′(θp1) = ' + F(r.sAt1) + ' ⇒ o plano de θp1 recebe a <b>' + which1 + '</b>.</p>';
+    h += '<div class="eq-t">b) Tensões principais</div><p class="small"><b>Ideia:</b> σmáx e σmín são “a média ± o raio”. Calcule em 3 contas pequenas:</p>' +
+      '<div class="eq">1) média: (σx + σy)/2 = (' + F(sx) + ' + ' + P(sy) + ')/2 = <b>' + F(r.c) + '</b></div>' +
+      '<div class="eq">2) meia-diferença: (σx − σy)/2 = (' + F(sx) + ' − ' + P(sy) + ')/2 = ' + F(half) + '</div>' +
+      '<div class="eq">3) raio: R = √[' + P(half) + '² + ' + P(t) + '²] = √[' + F(half * half) + ' + ' + F(t * t) + '] = √' + F(half * half + t * t) + ' = <b>' + F(r.R) + '</b></div>' +
+      '<div class="eq">σmáx = média + R = ' + F(r.c) + ' + ' + F(r.R) + ' = <b>' + F(r.s1) + ' MPa</b> &nbsp;·&nbsp; σmín = média − R = ' + F(r.c) + ' − ' + F(r.R) + ' = <b>' + F(r.s2) + ' MPa</b></div>' +
+      '<p class="small muted">Confira: σmáx + σmín = ' + F(r.s1 + r.s2) + ' = σx + σy = ' + F(sx + sy) + ' ✓ (a soma nunca muda com o giro).</p>';
+    h += '<div class="eq-t">c) Cisalhamento máximo e a tensão normal correspondente</div><p class="small">O maior cisalhamento possível é o próprio <b>raio</b>. Ele acontece num quadradinho girado 45° em relação aos planos principais, e nesse quadradinho as tensões normais valem a <b>média</b>.</p>' +
+      '<div class="eq"><b>τmáx = ± R = ± ' + F(r.R) + ' MPa</b> &nbsp;·&nbsp; <b>σ′ = média = ' + F(r.c) + ' MPa</b> &nbsp;(θc = ' + F(r.thp1 - 45) + '° e ' + F(r.thp1 + 45) + '°)</div>';
+    h += '<div class="eq-t">d) Círculo de Mohr (τ positivo para cima)</div><p class="small">Desenhe nesta ordem:</p><ol class="tight small">' +
+      '<li>Eixo <b>σ</b> deitado e eixo <b>τ</b> em pé (para cima é positivo).</li>' +
+      '<li>Marque <b>X (σx; τxy) = (' + F(sx) + '; ' + F(t) + ')</b>.</li>' +
+      '<li>Marque <b>Y (σy; −τxy) = (' + F(sy) + '; ' + F(-t) + ')</b>: o τ troca de sinal!</li>' +
+      '<li>Ligue X a Y com uma reta: ela corta o eixo σ no centro <b>C (' + F(r.c) + '; 0)</b>, que é a média.</li>' +
+      '<li>Com o compasso em C e abertura até X, desenhe o círculo: raio <b>R = ' + F(r.R) + '</b>.</li>' +
+      '<li>Onde o círculo corta o eixo σ: <b>A (' + F(r.s1) + '; 0)</b> = σmáx e <b>B (' + F(r.s2) + '; 0)</b> = σmín.</li>' +
+      '<li>Topo e fundo: <b>D (' + F(r.c) + '; ' + F(r.R) + ')</b> e <b>E (' + F(r.c) + '; ' + F(-r.R) + ')</b> = ±τmáx.</li>' +
+      '<li>O ângulo entre a reta CX e o eixo σ é <b>2θp</b> (no círculo, todo ângulo é o dobro do ângulo real).</li></ol>';
     return h;
   };
 
@@ -73,13 +105,16 @@
   };
   RM.sapataSteps = function (d) {
     const r = RM.sapataSolve(d);
-    return '<div class="eq-t">a) Tensão no pilar</div><div class="eq">σ = P / A = ' + F(d.P) + ' kN / ' + RM.fmt(d.Ap * 1000, 3) + '×10⁻³ m² = ' + F(r.sp) + ' kN/m² = <b>' + F(r.sp / 1000) + ' MPa</b></div>' +
-      '<div class="eq-t">b) Tensão sob a placa de base</div><div class="eq">σ = P / A<sub>placa</sub> = ' + F(d.P) + ' / (' + F(d.bp) + ' × ' + F(d.bp) + ') = ' + F(r.spl) + ' kN/m² = <b>' + F(r.spl / 1000) + ' MPa</b></div>' +
+    return '<p class="small"><b>A história:</b> a carga P desce pelo pilar, passa para uma placa de aço e depois para uma sapata de concreto, que espalha tudo no solo. Em cada “andar” a pergunta é a mesma: <b>quanta força cai em cada m² (σ = força ÷ área)</b>. Unidades: kN ÷ m² = kN/m² = kPa; dividindo por 1000 vira MPa.</p>' +
+      '<div class="eq-t">a) Tensão no pilar</div><p class="small">A força P inteira passa pela seção do pilar (área A).</p><div class="eq">σ = P / A = ' + F(d.P) + ' kN / ' + RM.fmt(d.Ap * 1000, 3) + '×10⁻³ m² = ' + F(r.sp) + ' kN/m² ÷ 1000 = <b>' + F(r.sp / 1000) + ' MPa</b></div>' +
+      '<div class="eq-t">b) Tensão sob a placa de base</div><p class="small">A mesma força agora se espalha na área da placa (quadrada: lado × lado). Área maior ⇒ tensão menor.</p><div class="eq">A<sub>placa</sub> = ' + F(d.bp) + ' × ' + F(d.bp) + ' = ' + RM.fmt(d.bp * d.bp, 4) + ' m² ⇒ σ = ' + F(d.P) + ' / ' + RM.fmt(d.bp * d.bp, 4) + ' = ' + F(r.spl) + ' kN/m² = <b>' + F(r.spl / 1000) + ' MPa</b></div>' +
       '<div class="eq-t">c) Sapata (considerando o peso próprio)</div>' +
-      '<div class="eq">F<sub>total</sub> = P + P<sub>sapata</sub> = ' + F(d.P) + ' + γ<sub>conc</sub> × t × A<sub>sap</sub> = ' + F(d.P) + ' + ' + F(d.gamma) + ' × ' + F(d.t) + ' × A<sub>sap</sub> = ' + F(d.P) + ' + ' + F(r.q) + '·A<sub>sap</sub></div>' +
-      '<div class="eq">σ<sub>adm</sub> = F<sub>total</sub> / A<sub>sap</sub> ⇒ ' + F(d.sadm) + '·A<sub>sap</sub> = ' + F(d.P) + ' + ' + F(r.q) + '·A<sub>sap</sub> ⇒ ' + F(d.sadm - r.q) + '·A<sub>sap</sub> = ' + F(d.P) + '</div>' +
-      '<div class="eq">A<sub>sap</sub> = ' + F(d.P) + ' / ' + F(d.sadm - r.q) + ' = <b>' + F(r.As) + ' m²</b> ⇒ lado = √' + F(r.As) + ' = <b>' + F(r.lado) + ' m</b> (sapata de ' + Math.round(r.lado * 100) + ' cm × ' + Math.round(r.lado * 100) + ' cm)</div>' +
-      '<p class="small muted">Sem o peso próprio daria ' + F(d.P / d.sadm) + ' m²: o peso da sapata “come” parte da capacidade do solo, então a área tem que ser maior.</p>';
+      '<p class="small"><b>Pegadinha:</b> o solo aguenta a carga P <b>e também o peso da própria sapata</b>. O peso da sapata = peso específico × volume = γ × (A × t). Como ainda não sabemos A, ele fica como incógnita.</p>' +
+      '<div class="eq">1) Força total no solo: F = P + γ·t·A = ' + F(d.P) + ' + ' + F(d.gamma) + ' × ' + F(d.t) + ' × A = ' + F(d.P) + ' + ' + F(r.q) + '·A</div>' +
+      '<div class="eq">2) O solo aguenta σadm em cada m²: σadm × A = F ⇒ ' + F(d.sadm) + '·A = ' + F(d.P) + ' + ' + F(r.q) + '·A</div>' +
+      '<div class="eq">3) Passe o ' + F(r.q) + '·A para a esquerda: (' + F(d.sadm) + ' − ' + F(r.q) + ')·A = ' + F(d.P) + ' ⇒ ' + F(d.sadm - r.q) + '·A = ' + F(d.P) + '</div>' +
+      '<div class="eq">4) A = ' + F(d.P) + ' / ' + F(d.sadm - r.q) + ' = <b>' + F(r.As) + ' m²</b> ⇒ sapata quadrada: lado = √A = √' + F(r.As) + ' = <b>' + F(r.lado) + ' m</b> (' + Math.round(r.lado * 100) + ' cm × ' + Math.round(r.lado * 100) + ' cm)</div>' +
+      '<p class="small muted">Atalho para decorar: <b>A = P / (σadm − γ·t)</b>. Sem o peso próprio daria P/σadm = ' + F(d.P / d.sadm) + ' m², ou seja, menor: o peso da sapata “come” parte da capacidade do solo. Atenção às unidades: σadm em kPa (= kN/m²), γ em kN/m³, t em m.</p>';
   };
   RM.SAPATA_EX = [
     { id: 'm', src: 'Prova 4EE – manhã (Q1)', P: 300, Ap: 7.548e-3, bp: 0.35, gamma: 25, t: 0.30, sadm: 190 },
@@ -106,21 +141,47 @@
     show();
   }
 
+  RM.genSapata = function (rng) {
+    return { P: rng.pick([150, 200, 250, 300, 350, 400, 450]), Ap: rng.pick([4.8e-3, 5.5e-3, 6.2e-3, 7.548e-3, 8.4e-3, 9.6e-3]), bp: rng.pick([0.25, 0.30, 0.35, 0.40, 0.45]), gamma: 25, t: rng.pick([0.25, 0.30, 0.35, 0.40, 0.50]), sadm: rng.pick([150, 175, 190, 200, 220, 250]) };
+  };
+
   function sapataLab(root) {
     const inp = (id, v, step) => '<input type="number" id="' + id + '" value="' + v + '" step="' + (step || 'any') + '" style="width:90px">';
-    root.innerHTML = '<div class="row" style="margin-bottom:8px">' + RM.SAPATA_EX.map((e, i) => '<button class="btn sm" data-sx="' + i + '">' + e.src + '</button>').join('') + '</div>' +
+    root.innerHTML = '<div class="row" style="margin-bottom:8px">' + RM.SAPATA_EX.map((e, i) => '<button class="btn sm" data-sx="' + i + '">' + e.src + '</button>').join('') + '<button class="btn sm" id="zRnd">🎲 Valores novos</button>' +
+      '<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="zTrain"> Modo treino (esconder a resolução)</label></div>' +
       '<div class="row" style="margin-bottom:10px;gap:14px">' +
       '<label>P (kN) ' + inp('zP', 300) + '</label><label>A pilar (m²) ' + inp('zA', 0.007548) + '</label><label>placa (m) ' + inp('zB', 0.35) + '</label>' +
-      '<label>γ concreto (kN/m³) ' + inp('zG', 25) + '</label><label>espessura t (m) ' + inp('zT', 0.30) + '</label><label>σadm solo (kPa) ' + inp('zS', 190) + '</label></div><div id="zRes"></div>';
+      '<label>γ concreto (kN/m³) ' + inp('zG', 25) + '</label><label>espessura t (m) ' + inp('zT', 0.30) + '</label><label>σadm solo (kPa) ' + inp('zS', 190) + '</label></div>' +
+      '<div id="zTr" class="hide"><div class="qgrid">' + ['σ pilar (MPa)', 'σ placa (MPa)', 'A sapata (m²)', 'lado (m)'].map((l, i) => '<div class="qf"><label>' + l + '</label><input type="text" inputmode="decimal" data-z="' + i + '"><div class="fb"></div></div>').join('') +
+      '</div><div class="row" style="margin:10px 0"><button class="btn pri" id="zChk">Corrigir</button><button class="btn" id="zShow">Ver resolução</button></div></div><div id="zRes"></div>';
+    let cur = null;
+    const read = () => ({ P: +$('#zP').value, Ap: +$('#zA').value, bp: +$('#zB').value, gamma: +$('#zG').value, t: +$('#zT').value, sadm: +$('#zS').value });
     const upd = () => {
-      const d = { P: +$('#zP').value, Ap: +$('#zA').value, bp: +$('#zB').value, gamma: +$('#zG').value, t: +$('#zT').value, sadm: +$('#zS').value };
+      const d = read();
       if (!(d.P > 0 && d.Ap > 0 && d.bp > 0 && d.sadm > d.gamma * d.t)) { $('#zRes').innerHTML = '<p class="note warn">Confira os valores (σadm tem que ser maior que γ·t).</p>'; return; }
-      $('#zRes').innerHTML = RM.sapataSteps(d);
+      cur = d;
+      const train = $('#zTrain').checked;
+      $('#zTr').classList.toggle('hide', !train);
+      RM.$$('[data-z]', root).forEach((i) => { i.value = ''; i.className = ''; i.parentNode.querySelector('.fb').textContent = ''; });
+      $('#zRes').innerHTML = train ? '' : RM.sapataSteps(d);
     };
-    RM.$$('input', root).forEach((i) => { i.oninput = upd; });
-    RM.$$('[data-sx]', root).forEach((b) => {
-      b.onclick = () => { const e = RM.SAPATA_EX[+b.dataset.sx]; $('#zP').value = e.P; $('#zA').value = e.Ap; $('#zB').value = e.bp; $('#zG').value = e.gamma; $('#zT').value = e.t; $('#zS').value = e.sadm; upd(); };
-    });
+    RM.$$('input[type="number"]', root).forEach((i) => { i.oninput = upd; });
+    $('#zTrain').onchange = upd;
+    const setv = (e) => { $('#zP').value = e.P; $('#zA').value = e.Ap; $('#zB').value = e.bp; $('#zG').value = e.gamma; $('#zT').value = e.t; $('#zS').value = e.sadm; upd(); };
+    RM.$$('[data-sx]', root).forEach((b) => { b.onclick = () => setv(RM.SAPATA_EX[+b.dataset.sx]); });
+    $('#zRnd').onclick = () => setv(RM.genSapata(RM.rng(RM.newSeed())));
+    $('#zChk').onclick = () => {
+      const r = RM.sapataSolve(cur), ans = [r.sp / 1000, r.spl / 1000, r.As, r.lado];
+      let ok = 0;
+      RM.$$('[data-z]', root).forEach((i, k) => {
+        const v = RM.parse(i.value), good = !isNaN(v) && Math.abs(v - ans[k]) <= Math.max(0.015 * Math.abs(ans[k]), 0.01);
+        if (good) ok++;
+        i.className = isNaN(v) ? '' : good ? 'ok' : 'bad';
+        const fb = i.parentNode.querySelector('.fb'); fb.className = 'fb ' + (good ? 'ok' : 'bad'); fb.textContent = isNaN(v) ? 'em branco' : good ? '✓' : '✗';
+      });
+      $('#zRes').innerHTML = '<div class="note ' + (ok === 4 ? 'ok' : 'warn') + '"><b>' + ok + ' de 4</b> corretos</div>' + RM.sapataSteps(cur);
+    };
+    $('#zShow').onclick = () => { $('#zRes').innerHTML = RM.sapataSteps(cur); };
     upd();
   }
 
@@ -186,8 +247,9 @@
   }
 
   function trainer(root) {
-    root.innerHTML = '<div class="row" style="margin-bottom:10px"><button class="btn sm pri" id="tS">Novo: estado de tensões</button><button class="btn sm" id="tA">Novo: barra axial</button></div><div id="tBody"></div>';
-    let fields = [];
+    root.innerHTML = '<div class="row" style="margin-bottom:10px"><select id="tKind"><option value="prova">Estado plano: números pequenos (como na prova)</option><option value="any">Estado plano: qualquer</option><option value="tneg">Estado plano: τxy negativo</option><option value="tpos">Estado plano: τxy positivo</option><option value="ymaior">Estado plano: σy maior que σx</option><option value="comp">Estado plano: compressão nas duas direções</option><option value="trac">Estado plano: tração nas duas direções</option></select>' +
+      '<button class="btn sm pri" id="tS">🎲 Novo estado de tensões</button><button class="btn sm" id="tA">🎲 Nova barra axial</button></div><div id="tBody"></div>';
+    let fields = [], solHtml = '';
     const check = (rev) => {
       let ok = 0;
       fields.forEach((f, i) => {
@@ -200,10 +262,10 @@
         fb.className = 'fb ' + (good ? 'ok' : 'bad');
         fb.textContent = isNaN(v) ? 'em branco · ' + f.hint : good ? '✓' : '✗ ' + f.hint;
       });
-      $('#tMsg', root).innerHTML = rev ? '' : '<div class="note ' + (ok === fields.length ? 'ok' : 'warn') + '"><b>' + ok + ' de ' + fields.length + '</b> corretos</div>';
+      $('#tMsg', root).innerHTML = (rev ? '' : '<div class="note ' + (ok === fields.length ? 'ok' : 'warn') + '"><b>' + ok + ' de ' + fields.length + '</b> corretos</div>') + '<h3 style="margin-top:14px">Resolução</h3>' + solHtml;
     };
-    const render = (title, fig, fs) => {
-      fields = fs;
+    const render = (title, fig, fs, sol) => {
+      fields = fs; solHtml = sol || '';
       $('#tBody', root).innerHTML = '<div class="lab"><div>' + fig + '</div><div><p>' + title + '</p><div class="qgrid">' +
         fs.map((f, i) => '<div class="qf"><label>' + f.lab + '</label><input type="text" inputmode="decimal" data-i="' + i + '" autocomplete="off"><div class="fb" id="tfb' + i + '"></div></div>').join('') +
         '</div><div class="row" style="margin-top:10px"><button class="btn pri" id="tChk">Corrigir</button><button class="btn" id="tShow">Ver respostas</button></div><div id="tMsg"></div></div></div>';
@@ -211,16 +273,18 @@
       $('#tShow', root).onclick = () => check(true);
     };
     const newS = () => {
-      const g = RM.genStress(RM.rng(RM.newSeed())), r = RM.stress(g.sx, g.sy, g.txy);
+      const g = RM.genStress(RM.rng(RM.newSeed()), $('#tKind', root).value), r = RM.stress(g.sx, g.sy, g.txy);
       render('Estado plano: σx = <b>' + F(g.sx) + '</b>, σy = <b>' + F(g.sy) + '</b>, τxy = <b>' + F(g.txy) + '</b> MPa. Calcule:',
         figBox(RM.drawElement(g), 'Elemento'),
-        [{ lab: 'Centro C (MPa)', v: r.c, hint: '(σx+σy)/2' }, { lab: 'Raio R (MPa)', v: r.R, hint: '√[((σx−σy)/2)² + τ²]' }, { lab: 'σ₁ (MPa)', v: r.s1, hint: 'C + R' }, { lab: 'σ₂ (MPa)', v: r.s2, hint: 'C − R' }, { lab: 'τmáx (MPa)', v: r.R, hint: '= R' }, { lab: 'θp1 (graus)', v: r.thp1, hint: 'θp1 = ½·arctg[2τxy/(σx−σy)]', tol: 0.3, d: 2 }, { lab: 'θp2 (graus)', v: r.thp2, hint: 'θp2 = θp1 + 90°', tol: 0.3, d: 2 }]);
+        [{ lab: 'Centro C (MPa)', v: r.c, hint: '(σx+σy)/2' }, { lab: 'Raio R (MPa)', v: r.R, hint: '√[((σx−σy)/2)² + τ²]' }, { lab: 'σ₁ (MPa)', v: r.s1, hint: 'C + R' }, { lab: 'σ₂ (MPa)', v: r.s2, hint: 'C − R' }, { lab: 'τmáx (MPa)', v: r.R, hint: '= R' }, { lab: 'θp1 (graus)', v: r.thp1, hint: 'θp1 = ½·arctg[2τxy/(σx−σy)]', tol: 0.3, d: 2 }, { lab: 'θp2 (graus)', v: r.thp2, hint: 'θp2 = θp1 + 90°', tol: 0.3, d: 2 }],
+        figBox(RM.drawMohr(g.sx, g.sy, g.txy), 'Círculo de Mohr') + RM.mohrSteps(g.sx, g.sy, g.txy));
     };
     const newA = () => {
       const b = RM.genAxial(RM.rng(RM.newSeed())), s = RM.axialSolve(b);
       render('Barra composta, base engastada. AB: ' + b.segs[0].mat + ' (E = ' + b.segs[0].E + ' GPa); BC: ' + b.segs[1].mat + ' (E = ' + b.segs[1].E + ' GPa). Tração +, compressão −.',
         figBox(RM.drawBar(b), 'Barra'),
-        [{ lab: 'N<sub>AB</sub> (kN)', v: s.segs[0].N, hint: 'cargas acima do corte' }, { lab: 'N<sub>BC</sub> (kN)', v: s.segs[1].N, hint: 'some as duas cargas' }, { lab: 'σ<sub>AB</sub> (MPa)', v: s.segs[0].sigma, hint: 'N/A, A = πd²/4' }, { lab: 'σ<sub>BC</sub> (MPa)', v: s.segs[1].sigma, hint: 'N/A' }, { lab: 'δ total (mm)', v: s.total, hint: 'Σ N·L/(E·A)', tol: 0.003, d: 4 }]);
+        [{ lab: 'N<sub>AB</sub> (kN)', v: s.segs[0].N, hint: 'cargas acima do corte' }, { lab: 'N<sub>BC</sub> (kN)', v: s.segs[1].N, hint: 'some as duas cargas' }, { lab: 'σ<sub>AB</sub> (MPa)', v: s.segs[0].sigma, hint: 'N/A, A = πd²/4' }, { lab: 'σ<sub>BC</sub> (MPa)', v: s.segs[1].sigma, hint: 'N/A' }, { lab: 'δ total (mm)', v: s.total, hint: 'Σ N·L/(E·A)', tol: 0.003, d: 4 }],
+        s.segs.map((sg, i) => '<div class="eq-t">Trecho ' + sg.name + '</div><div class="eq">N = ' + F(sg.N) + ' kN (soma das cargas acima do corte; ↓ comprime = −) · A = π·' + b.segs[i].d + '²/4 = ' + F(sg.A) + ' mm²</div><div class="eq">σ = N/A = ' + F(sg.N) + '×1000/' + F(sg.A) + ' = ' + F(sg.sigma) + ' MPa · δ = N·L/(E·A) = ' + F(sg.N) + '×' + b.segs[i].L + '/(' + b.segs[i].E + '×' + F(sg.A) + ') = ' + F(sg.delta, 4) + ' mm</div>').join('') + '<div class="eq">δ total = soma = ' + F(s.total, 4) + ' mm</div>');
     };
     $('#tS', root).onclick = newS; $('#tA', root).onclick = newA;
     newS();

@@ -104,6 +104,13 @@
     return '<svg class="fig" viewBox="0 0 ' + W + ' ' + H + '">' + s + '</svg>';
   };
 
+  /* ---------- tabelas da professora (imagens) ---------- */
+  RM.tablesHTML = function (open) {
+    return '<details class="tabdet"' + (open ? ' open' : '') + '><summary>📋 Ver tabelas de centroide e inércia (da professora)</summary><div class="tabs2">' +
+      '<a class="figbox" href="assets/img/tabela-centroides.png" target="_blank" rel="noopener"><img class="tabimg" src="assets/img/tabela-centroides.png" alt="Tabela de centroides de áreas simples"></a>' +
+      '<a class="figbox" href="assets/img/tabela-inercia.png" target="_blank" rel="noopener"><img class="tabimg" src="assets/img/tabela-inercia.png" alt="Tabela de momento de inércia"></a></div></details>';
+  };
+
   /* ---------- tabelas no formato do gabarito ---------- */
   RM.sectionTables = function (sol, u) {
     u = u || 'cm';
@@ -180,13 +187,24 @@
     let cur = null;
     const steps = (ex) => {
       const sol = RM.sectionSolve(ex.pieces), u = ex.unit;
-      const list = ex.pieces.map((p, i) => { const pr = RM.pieceProps(p); return '<li><b>Peça ' + (i + 1) + '</b> (' + pr.kind + (p.sign < 0 ? ', <b>vazio → entra com área negativa</b>' : '') + '): A = ' + pr.fA + ' = ' + F(pr.A) + ' ' + u + '²; centroide da peça em x = ' + F(pr.xc) + ', y = ' + F(pr.yc) + '.</li>'; }).join('');
-      const ixc = ex.pieces.map((p, i) => { const pr = RM.pieceProps(p); return '<li>Peça ' + (i + 1) + ': Ixc = ' + pr.fIx + ' = ' + sci(pr.Ixc) + ' · Iyc = ' + pr.fIy + ' = ' + sci(pr.Iyc) + (p.sign < 0 ? ' (subtrai)' : '') + '</li>'; }).join('');
+      const cxTxt = (p) => {
+        if (p.type === 'rect') return 'x = (início) + b/2 = ' + F(p.x0) + ' + ' + F(p.b) + '/2 = ' + F(p.x0 + p.b / 2) + ' · y = (início) + h/2 = ' + F(p.y0) + ' + ' + F(p.h) + '/2 = ' + F(p.y0 + p.h / 2);
+        if (p.type === 'tri') { const pr = RM.pieceProps(p); return 'a 1/3 dos catetos, contando do ângulo reto ⇒ x = ' + F(pr.xc) + ' · y = ' + F(pr.yc); }
+        return 'no centro: x = ' + F(p.cx) + ' · y = ' + F(p.cy);
+      };
+      const list = ex.pieces.map((p, i) => { const pr = RM.pieceProps(p); return '<li><b>Peça ' + (i + 1) + '</b> (' + pr.kind + (p.sign < 0 ? ', <b>vazio → entra com área negativa</b>' : '') + '): área A = ' + pr.fA + ' = <b>' + F(pr.A) + ' ' + u + '²</b>. Centro dela: ' + cxTxt(p) + '.</li>'; }).join('');
+      const ixc = ex.pieces.map((p, i) => {
+        const pr = RM.pieceProps(p);
+        const big = p.type === 'rect' ? ' = ' + F(p.b) + ' × ' + sci(Math.pow(p.h, 3)) + ' / 12' : '';
+        const bigY = p.type === 'rect' ? ' = ' + F(p.h) + ' × ' + sci(Math.pow(p.b, 3)) + ' / 12' : '';
+        return '<li>Peça ' + (i + 1) + ': Ixc = ' + pr.fIx + big + ' = <b>' + sci(pr.Ixc) + '</b> · Iyc = ' + pr.fIy + bigY + ' = <b>' + sci(pr.Iyc) + '</b>' + (p.sign < 0 ? ' (vazio: subtrai)' : '') + '</li>';
+      }).join('');
+      const dlist = sol.rows.map((r) => '<li>Peça ' + r.n + ': dy = ' + F(r.yc) + ' − ' + F(sol.yb) + ' = <b>' + F(r.dy) + '</b> · dx = ' + F(r.xc) + ' − ' + F(sol.xb) + ' = <b>' + F(r.dx) + '</b></li>').join('');
       return [
-        { k: 'Divida a seção', h: '<p>Quebre a figura em <b>peças simples</b> (retângulos, triângulos, círculos) que estão na tabela. Furos e recortes entram como peças com <b>área negativa</b>. Use a origem de referência dada (canto marcado).</p><ul class="tight">' + list + '</ul><p class="small muted">Centroide de cada peça: retângulo no meio (b/2, h/2); triângulo retângulo a 1/3 do cateto, medido a partir do ângulo reto.</p>', fig: RM.drawSection(ex.pieces, null, { unit: u }) },
-        { k: 'Centroide (x̄ e ȳ)', h: '<p>O centroide é a “média ponderada pela área”: some A·x de todas as peças e divida pela área total (o mesmo para y).</p>' + RM.sectionTables(sol, u).split('<div class="eq-t">2)')[0], fig: RM.drawSection(ex.pieces, sol, { unit: u }) },
-        { k: 'Inércia de cada peça', h: '<p>Cada peça tem uma inércia em torno do <b>seu próprio</b> centroide (tabela de momento de inércia). Atenção: em Ixc o <b>h</b> (altura, na direção y) vai ao cubo; em Iyc é o <b>b</b> (largura) que vai ao cubo.</p><ul class="tight">' + ixc + '</ul>', fig: RM.drawSection(ex.pieces, sol, { unit: u }) },
-        { k: 'Eixos paralelos (Steiner)', h: '<p>Para “levar” a inércia de cada peça até o eixo do CG da seção inteira, some <b>A·d²</b>, onde d é a distância do centroide da peça até o CG geral.</p><div class="eq">Ix = ΣIxc + ΣA·dy² &nbsp;·&nbsp; Iy = ΣIyc + ΣA·dx²</div>' + '<div class="eq-t">2)' + RM.sectionTables(sol, u).split('<div class="eq-t">2)')[1], fig: RM.drawSection(ex.pieces, sol, { unit: u }) },
+        { k: 'Divida a seção', h: '<p><b>Por quê?</b> Ninguém sabe de cabeça o centro de um “L” ou de um “Z”, mas todo mundo sabe o centro de um retângulo: é o meio. Então quebramos a figura em <b>peças simples</b> (retângulos, triângulos) e trabalhamos peça por peça. Furos e recortes entram como peças de <b>área negativa</b> (é como “tirar” um pedaço).</p><p class="small">Todas as medidas de x e y são contadas a partir da <b>origem de referência</b> (o ponto marcado, normalmente o canto de baixo à esquerda).</p><ul class="tight">' + list + '</ul>', fig: RM.drawSection(ex.pieces, null, { unit: u }) },
+        { k: 'Centroide (x̄ e ȳ)', h: '<p><b>O que é:</b> o centroide (CG) é o ponto onde a figura ficaria “equilibrada na ponta de um lápis”. Ele é uma <b>média ponderada</b>: peças grandes puxam o CG para perto delas.</p><p class="small">Conta: para cada peça, multiplique a área pela posição (A·x e A·y). Some tudo e divida pela área total.</p>' + RM.sectionTables(sol, u).split('<div class="eq-t">2)')[0] + '<p class="small muted">Confira no desenho: o CG tem que ficar dentro da “massa” da figura, mais perto da peça maior.</p>', fig: RM.drawSection(ex.pieces, sol, { unit: u }) },
+        { k: 'Inércia de cada peça', h: '<p><b>O que é inércia:</b> mede o quanto a seção resiste a dobrar. Material <b>longe</b> do eixo ajuda muito mais (por isso a régua deitada dobra fácil e em pé quase não dobra).</p><p>Primeiro, cada peça sozinha, em torno do <b>próprio centro</b> (fórmula da tabela). Para o retângulo: <b>Ixc = b·h³/12</b>, onde quem vai ao cubo é a medida <b>na direção y (altura)</b>. Para Iyc, inverte: <b>h·b³/12</b>, e quem vai ao cubo é a largura.</p><ul class="tight">' + ixc + '</ul>' + RM.tablesHTML(), fig: RM.drawSection(ex.pieces, sol, { unit: u }) },
+        { k: 'Eixos paralelos (Steiner)', h: '<p><b>Por quê?</b> A inércia de cada peça foi calculada em torno do centro <b>dela</b>, mas a pergunta é em torno do CG da seção <b>inteira</b>. Para “mudar de eixo”, soma-se <b>A·d²</b>, onde d é a distância entre o centro da peça e o CG geral. Peça longe do CG ⇒ d grande ⇒ contribui muito.</p><div class="eq">Ix = ΣIxc + ΣA·dy² &nbsp;·&nbsp; Iy = ΣIyc + ΣA·dx²</div><p class="small">As distâncias (centro da peça − CG):</p><ul class="tight small">' + dlist + '</ul>' + '<div class="eq-t">2)' + RM.sectionTables(sol, u).split('<div class="eq-t">2)')[1], fig: RM.drawSection(ex.pieces, sol, { unit: u }) },
         { k: 'Resultado', h: '<div class="note ok"><b>x̄ = ' + F(sol.xb) + ' ' + u + '</b> · <b>ȳ = ' + F(sol.yb) + ' ' + u + '</b><br><b>Ix = ' + sci(sol.Ix) + ' ' + u + '⁴</b> · <b>Iy = ' + sci(sol.Iy) + ' ' + u + '⁴</b>' + (u === 'mm' ? '<br><span class="small">Em cm⁴: divida por 10⁴ (1 cm⁴ = 10⁴ mm⁴) ⇒ Ix = ' + sci(sol.Ix / 1e4) + ' cm⁴ · Iy = ' + sci(sol.Iy / 1e4) + ' cm⁴</span>' : '') + '</div><ul class="tight small"><li>Erro comum: esquecer o sinal negativo dos vazios.</li><li>Erro comum: usar d medido da origem em vez de medido do CG.</li><li>Erro comum: trocar b e h no b·h³/12.</li><li>Confira: a maior inércia é na direção em que a seção é mais “espalhada”.</li></ul>', fig: RM.drawSection(ex.pieces, sol, { unit: u }) }
       ];
     };
@@ -213,7 +231,7 @@
     const trLoad = (ex) => {
       const sol = RM.sectionSolve(ex.pieces), u = ex.unit;
       tf = [{ lab: 'x̄ (' + u + ')', v: sol.xb }, { lab: 'ȳ (' + u + ')', v: sol.yb }, { lab: 'Ix (' + u + '⁴)', v: sol.Ix }, { lab: 'Iy (' + u + '⁴)', v: sol.Iy }];
-      tr.innerHTML = '<div class="lab textwide"><div>' + figBox(RM.drawSection(ex.pieces, null, { unit: u }), ex.src + ' · ' + ex.title) + '</div><div><p class="small muted">Calcule em relação aos eixos baricêntricos. Pode digitar 1,863e6 ou 1863000.</p><div class="qgrid">' +
+      tr.innerHTML = '<div class="lab textwide"><div>' + figBox(RM.drawSection(ex.pieces, null, { unit: u }), ex.src + ' · ' + ex.title) + '</div><div><p class="small muted">Calcule em relação aos eixos baricêntricos. Pode digitar 1,863e6 ou 1863000.</p>' + RM.tablesHTML() + '<div class="qgrid" style="margin-top:8px">' +
         tf.map((f, i) => '<div class="qf"><label>' + f.lab + '</label><input type="text" data-i="' + i + '" autocomplete="off"><div class="fb" id="sfb' + i + '"></div></div>').join('') +
         '</div><div class="row" style="margin-top:10px"><button class="btn pri" id="sChk">Corrigir</button><button class="btn" id="sShow">Ver respostas</button><button class="btn" id="sRnd">🎲 Nova seção</button></div><div id="sMsg"></div></div></div><div id="sAfter"></div>';
       const chk = (rev) => {

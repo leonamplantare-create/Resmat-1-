@@ -13,6 +13,7 @@
     <aside class="side">
       <h4>Tensão e deformação</h4>
       <a href="#resumo">Resumo</a>
+      <a href="#zero">Explicação do zero</a>
       <a href="#prova4">Como caiu na 4ª prova</a>
       <a href="#sapata">Q1: pilar e sapata</a>
       <a href="#estado">Estado plano de tensões</a>
@@ -32,6 +33,41 @@
     <main>
       <h1>Tensão, deformação e estado de tensões</h1>
       <p class="lead">Aulas 11 e 12 (slides “Tensão e Deformação” e “Estado Plano de Tensões e Círculo de Mohr”, Listas 07 e 08). Na 4ª prova caíram como <b>Questão 1</b> (pilar, placa e sapata) e <b>Questão 2</b> (estado plano + círculo de Mohr).</p>
+
+      <section class="card" id="zero">
+        <h2>Explicação do zero (leia antes de tudo)</h2>
+        <div class="cols2">
+          <div>
+            <h3>1. O que é tensão</h3>
+            <p>Imagine ficar de pé na areia: de tênis você afunda, de sapato de salto afunda muito mais. O peso é o mesmo; o que muda é a <b>área</b>. Tensão é exatamente isso:</p>
+            <div class="eq">σ = força ÷ área</div>
+            <p class="small">Por isso a sapata existe: ela “alarga o pé” do pilar para o solo não afundar. Unidades: kN/m² = kPa; 1000 kPa = 1 MPa.</p>
+          </div>
+          <div>
+            <h3>2. O quadradinho de tensões</h3>
+            <p>Num ponto da peça, desenhamos um quadradinho e as forças por área em cada face:</p>
+            <ul class="tight small">
+              <li><b>σx</b>: seta deitada, saindo da face da direita (puxa = +) ou entrando (empurra = −).</li>
+              <li><b>σy</b>: igual, na face de cima.</li>
+              <li><b>τxy</b>: seta “raspando” a face (cisalhamento). Na face da direita: para cima = +, para baixo = −.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>3. Por que girar o quadradinho</h3>
+            <p>Os mesmos esforços, olhados de um ângulo diferente, dão números diferentes nas faces. A pergunta da prova é: <b>em que giro a tensão normal é a maior possível</b> (σmáx) e <b>em que giro o cisalhamento é o maior</b> (τmáx)? Peças rompem nessas direções.</p>
+          </div>
+          <div>
+            <h3>4. O truque do círculo</h3>
+            <p>Todos os giros possíveis formam um <b>círculo</b> no gráfico σ × τ. Então tudo vira geometria de círculo:</p>
+            <ul class="tight small">
+              <li><b>centro</b> = média = (σx + σy)/2</li>
+              <li><b>raio</b> = √[((σx − σy)/2)² + τxy²]</li>
+              <li><b>σmáx</b> = centro + raio · <b>σmín</b> = centro − raio · <b>τmáx</b> = raio</li>
+              <li><b>ângulo</b>: tg 2θ = 2τxy/(σx − σy); no círculo o ângulo aparece dobrado.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
       <section class="card" id="prova4">
         <h2>Como caiu na 4ª prova (2026.1)</h2>

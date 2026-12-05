@@ -546,7 +546,7 @@
     ];
     return {
       kind: 'inercia', title: 'Momento de inércia', src: ex.src, sub: ex.title,
-      statement: 'Determine o momento de inércia da seção transversal de uma viga em relação aos eixos baricêntricos x e y (cotas em ' + u + '; use a origem de referência marcada). Dica: pode digitar 1,863e6 ou 1,863x10^6.',
+      statement: 'Determine o momento de inércia da seção transversal de uma viga em relação aos eixos baricêntricos x e y (cotas em ' + u + '; use a origem de referência marcada). Dica: pode digitar 1,863e6 ou 1,863x10^6.' + RM.tablesHTML(),
       items, figA: '<div class="figA">' + figBox(RM.drawSection(ex.pieces, null, { unit: u }), 'Seção') + '</div>', figB: '',
       figC: '<div class="figA">' + figBox(RM.drawSection(ex.pieces, sol, { unit: u }), 'CG e eixos baricêntricos') + '</div>'
     };
@@ -569,6 +569,22 @@
     'trelica': { name: 'Só treliça', desc: 'Uma treliça com sinais/valores para conferir (10 pontos).', parts: [['trelica', 10]] },
     'tensao': { name: 'Só estado de tensões', desc: 'Elemento + círculo de Mohr para conferir (10 pontos).', parts: [['tensao', 10]] },
     'axial': { name: 'Só tensão e deformação', desc: 'Barra composta: N, σ e δ para conferir (10 pontos).', parts: [['axial', 10]] }
+  };
+
+  RM.CUSTOM_TOPICS = [
+    ['sapata', 'Pilar e sapata (4ª)', true], ['mohr4', 'Estado plano e Mohr (4ª)', true], ['inercia', 'Momento de inércia (4ª)', true],
+    ['viga', 'Viga: ache o erro (3ª)'], ['portico', 'Pórtico: ache o erro (3ª)'], ['trelica', 'Treliça: ache o erro (3ª)'],
+    ['tensao', 'Estado de tensões: ache o erro'], ['axial', 'Barra axial: ache o erro']
+  ];
+  RM.setCustom = function (list) { // list: [['inercia', 2], ...]
+    const parts = [];
+    list.forEach((x) => { for (let i = 0; i < x[1]; i++) parts.push([x[0], 0]); });
+    parts.forEach((p) => { p[1] = 10 / parts.length; });
+    const calc = parts.every((p) => ['sapata', 'mohr4', 'inercia'].includes(p[0]));
+    const mixed = !calc && parts.some((p) => ['sapata', 'mohr4', 'inercia'].includes(p[0]));
+    RM.MODES.custom = { name: 'Prova personalizada', desc: '', parts, calc, mixed };
+    RM.customStr = list.filter((x) => x[1] > 0).map((x) => x[0] + '.' + x[1]).join(',');
+    return parts.length;
   };
 
   RM.buildExam = function (mode, seed) {
@@ -604,7 +620,7 @@
     const exam = RM.buildExam(mode, seed);
     const M = RM.MODES[mode];
     let h = '<div class="card"><div class="qhead"><div><span class="pill hot">' + M.name + '</span><h2 style="margin:6px 0 0">Simulado</h2></div><div class="row"><button class="btn sm" id="exShare">🔗 Copiar link desta prova</button></div></div>' +
-      '<p class="muted" style="margin-top:8px">' + (M.calc ? 'Resolva no papel e digite os resultados (vírgula ou ponto; para números grandes use 1,863e6 ou 1,863x10^6). Tolerância de ~1,5%. No fim, clique em <b>Corrigir prova</b>.' : 'Para cada item, diga se está <b>correto</b> ou aponte <b>qual é o erro</b>. Na treliça, toque nas barras que estão <b>erradas</b>. No fim, clique em <b>Corrigir prova</b>.') + '</p></div>';
+      '<p class="muted" style="margin-top:8px">' + (M.mixed ? 'Questões de <b>calcular</b>: digite os resultados (aceita 1,863e6 ou 1,863x10^6). Questões de <b>ache o erro</b>: marque se está correto ou qual é o erro. No fim, clique em <b>Corrigir prova</b>.' : M.calc ? 'Resolva no papel e digite os resultados (vírgula ou ponto; para números grandes use 1,863e6 ou 1,863x10^6). Tolerância de ~1,5%. No fim, clique em <b>Corrigir prova</b>.' : 'Para cada item, diga se está <b>correto</b> ou aponte <b>qual é o erro</b>. Na treliça, toque nas barras que estão <b>erradas</b>. No fim, clique em <b>Corrigir prova</b>.') + '</p></div>';
     exam.forEach((q, qi) => {
       h += '<div class="card" id="q' + qi + '"><div class="qhead"><h2>Questão ' + (qi + 1) + ' — ' + q.title + '</h2><span class="pill">' + F(q.pts, 1) + ' pontos</span></div>' +
         '<p class="small muted">' + q.src + ' · ' + q.sub + '</p><p class="statement">' + q.statement + '</p>' +
@@ -627,8 +643,9 @@
     h += '<div class="sticky-bar"><button class="btn pri" id="exGrade">Corrigir prova</button><button class="btn" id="exNew">Nova prova</button><span id="exScore" class="muted">Responda os itens e corrija.</span></div>';
     root.innerHTML = h;
     RM.$$('.chip', root).forEach((c) => { c.onclick = () => { if (!c.disabled) c.classList.toggle('on'); }; });
-    $('#exShare', root).onclick = () => RM.copyLink('mode=' + mode + '&seed=' + seed);
-    $('#exNew', root).onclick = () => { const s = RM.newSeed(); history.replaceState(null, '', '#mode=' + mode + '&seed=' + s); RM.renderExam(root, mode, s); window.scrollTo({ top: root.offsetTop - 70, behavior: 'smooth' }); };
+    const hx = (sd) => 'mode=' + mode + (mode === 'custom' ? '&parts=' + RM.customStr : '') + '&seed=' + sd;
+    $('#exShare', root).onclick = () => RM.copyLink(hx(seed));
+    $('#exNew', root).onclick = () => { const s = RM.newSeed(); history.replaceState(null, '', '#' + hx(s)); RM.renderExam(root, mode, s); window.scrollTo({ top: root.offsetTop - 70, behavior: 'smooth' }); };
     $('#exGrade', root).onclick = () => {
       let total = 0, max = 0;
       exam.forEach((q, qi) => {
