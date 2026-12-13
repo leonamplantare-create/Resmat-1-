@@ -22,11 +22,22 @@
       gerber: 'Viga Gerber (como a do 3EE)',
       balanco: 'Biapoiada com balanço',
       engaste: 'Viga engastada',
-      biapoiada: 'Biapoiada com cargas'
+      biapoiada: 'Biapoiada com cargas',
+      dupla: 'Dois balanços (estilo Final)'
     },
     make(rng, tpl) {
-      tpl = tpl || rng.pick(['gerber', 'gerber', 'balanco', 'biapoiada', 'engaste']);
+      tpl = tpl || rng.pick(['gerber', 'gerber', 'balanco', 'biapoiada', 'engaste', 'dupla']);
       let model, title;
+      if (tpl === 'dupla') {
+        const c = rng.pick([1, 1.5, 2, 2.5, 3, 3.5]), L = rng.pick([4, 5, 6, 8, 9, 10, 12]), d = rng.pick([1, 1.5, 2, 2.5, 3, 4.5]);
+        const q = rng.pick([1.25, 1.5, 1.75, 2, 2.5, 3, 5, 10]), P = rng.pick([2, 3, 4, 4.2, 5, 6, 8, 10]);
+        const st = rng.pick(['m', 'n', 'pp', 'q']);
+        const mem = [['C', 'A', st === 'n' || st === 'q' ? { wy: -q } : null], ['A', 'B', { wy: -q }], ['B', 'D', st === 'm' || st === 'q' ? { wy: -q } : null]];
+        const loads = st === 'm' ? [['C', 0, -P]] : st === 'n' ? [['D', 0, -P]] : st === 'pp' ? [['C', 0, -P], ['D', 0, -rng.pick([2, 3, 5, 6])]] : (rng.chance(0.5) ? [['D', 0, -P]] : []);
+        model = mk('beam', [['C', 0, 0], ['A', c, 0], ['B', c + L, 0], ['D', c + L + d, 0]], mem, [['A', 'pin'], ['B', 'roller']], loads);
+        title = 'Viga biapoiada com dois balanços';
+        return { model, title };
+      }
       if (tpl === 'gerber') {
         const a = rng.pick([1, 1, 1.5]), b = rng.pick([2, 2.5, 3]), c = rng.pick([1, 1.5]), d = rng.pick([2, 2.5, 3]), e = rng.pick([1, 1.5]);
         const q1 = rng.pick([5, 10, 10, 15]), q2 = rng.pick([10, 15, 20, 20]);
@@ -116,11 +127,24 @@
       equi: 'Triângulos equiláteros (2EE manhã)',
       t345: 'Treliça 3-4-5 com montante (2EE noite)',
       dois: 'Dois triângulos (Lista 06 Q05)',
-      pratt: 'Retangular 1 × 1 m (Lista 05)'
+      pratt: 'Retangular 1 × 1 m (Lista 05)',
+      final: 'Treliça em “W” (Final 2026.1)'
     },
     make(rng, tpl) {
-      tpl = tpl || rng.pick(['parede', 'parede', 'equi', 't345', 'dois', 'pratt']);
+      tpl = tpl || rng.pick(['parede', 'parede', 'equi', 't345', 'dois', 'pratt', 'final']);
       let model, title;
+      if (tpl === 'final') {
+        const a = rng.pick([1.5, 2, 2, 2.5, 3]), h = rng.chance(0.5) ? a : rng.pick([1.5, 2, 2.5, 3]);
+        const H = rng.pick([0, 2, 3, 3, 4, 5]) * (rng.chance(0.8) ? 1 : -1), V = rng.pick([4, 6, 8, 8, 10, 12]);
+        const loads = [[rng.pick(['D', 'D', 'E']), H, 0], ['C', 0, -V]];
+        if (rng.chance(0.3)) loads.push([rng.pick(['D', 'E']), 0, -rng.pick([2, 3, 4])]);
+        const flip = rng.chance(0.3);
+        model = mk('truss', [['A', 0, 0], ['D', a, h], ['C', 2 * a, 0], ['E', 3 * a, h], ['B', 4 * a, 0]],
+          [['A', 'D'], ['D', 'C'], ['C', 'E'], ['E', 'B'], ['D', 'E'], ['A', 'C'], ['C', 'B']],
+          [['A', flip ? 'pin' : 'roller'], ['B', flip ? 'roller' : 'pin']], loads.filter((l) => l[1] || l[2]));
+        title = 'Treliça em “W” (como a da Final)';
+        return { model, title };
+      }
       if (tpl === 'parede') {
         const a = rng.pick([1.5, 2, 2.5]), h = rng.pick([1.5, 2, 3]);
         const P1 = rng.pick([1.5, 2, 2.5, 3]), P2 = rng.pick([1, 2, 3]);

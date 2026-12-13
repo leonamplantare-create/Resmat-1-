@@ -266,3 +266,7 @@ ul.tight li { margin: .2em 0; }
 footer { color: var(--muted); font-size: .82rem; padding: 20px 0 0; }
 .hero { padding: 10px 0 8px; }
 .kbd { font-family: var(--mono); font-size: .8em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
+.solved { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.solved:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.solitem { border-left: 3px solid var(--accent-soft); padding-left: 12px; margin: 12px 0; }
+.solitem h4 { margin: 0 0 6px; }

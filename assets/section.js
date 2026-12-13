@@ -77,22 +77,27 @@
     pieces.forEach((p) => { if ((p.sign || 1) < 0) s += shape(p, 'sec-neg'); });
     pieces.forEach((p) => { if ((p.sign || 1) > 0) s += shape(p, 'sec-line'); });
     // cotas
+    const dl = (v) => F(v, Math.abs(v - Math.round(v)) < 1e-6 ? 0 : Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? 1 : 2);
     const ux = Array.from(new Set(xs.map((v) => Math.round(v * 1000) / 1000))).sort((a, b) => a - b);
     const uy = Array.from(new Set(ys.map((v) => Math.round(v * 1000) / 1000))).sort((a, b) => a - b);
     const by = Y(ymin) + 40, lx = X(xmin) - 40, u = opt.unit || 'cm';
     ux.forEach((x) => { s += '<line class="dim" x1="' + X(x) + '" y1="' + (by - 5) + '" x2="' + X(x) + '" y2="' + (by + 5) + '"/>'; });
     if (ux.length > 1) s += '<line class="dim" x1="' + X(ux[0]) + '" y1="' + by + '" x2="' + X(ux[ux.length - 1]) + '" y2="' + by + '"/>';
-    for (let i = 1; i < ux.length; i++) s += '<text class="dim-lbl" x="' + ((X(ux[i - 1]) + X(ux[i])) / 2) + '" y="' + (by - 4) + '" text-anchor="middle">' + F(ux[i] - ux[i - 1], (ux[i] - ux[i - 1]) % 1 ? 1 : 0) + '</text>';
+    for (let i = 1; i < ux.length; i++) s += '<text class="dim-lbl" x="' + ((X(ux[i - 1]) + X(ux[i])) / 2) + '" y="' + (by - 4) + '" text-anchor="middle">' + dl(ux[i] - ux[i - 1]) + '</text>';
     uy.forEach((y) => { s += '<line class="dim" x1="' + (lx - 5) + '" y1="' + Y(y) + '" x2="' + (lx + 5) + '" y2="' + Y(y) + '"/>'; });
     if (uy.length > 1) s += '<line class="dim" x1="' + lx + '" y1="' + Y(uy[0]) + '" x2="' + lx + '" y2="' + Y(uy[uy.length - 1]) + '"/>';
-    for (let i = 1; i < uy.length; i++) s += '<text class="dim-lbl" x="' + (lx - 6) + '" y="' + ((Y(uy[i - 1]) + Y(uy[i])) / 2 + 4) + '" text-anchor="end">' + F(uy[i] - uy[i - 1], (uy[i] - uy[i - 1]) % 1 ? 1 : 0) + '</text>';
+    for (let i = 1; i < uy.length; i++) s += '<text class="dim-lbl" x="' + (lx - 6) + '" y="' + ((Y(uy[i - 1]) + Y(uy[i])) / 2 + 4) + '" text-anchor="end">' + dl(uy[i] - uy[i - 1]) + '</text>';
     s += '<text class="dim-lbl" x="' + (W - 8) + '" y="' + (H - 8) + '" text-anchor="end">cotas em ' + u + '</text>';
     // origem de referência
     s += '<circle class="sec-orig" cx="' + X(0) + '" cy="' + Y(0) + '" r="4"/><text class="nd-lbl" x="' + (X(0) - 6) + '" y="' + (Y(0) + 16) + '" text-anchor="end">Ref. (0,0)</text>';
     // número das peças
+    const placed = [];
     pieces.forEach((p, i) => {
       const pr = RM.pieceProps(p);
-      s += '<circle class="sec-num" cx="' + X(pr.xc) + '" cy="' + Y(pr.yc) + '" r="9"/><text class="sec-numt" x="' + X(pr.xc) + '" y="' + (Y(pr.yc) + 4) + '" text-anchor="middle">' + (i + 1) + '</text>';
+      let nx = X(pr.xc), ny = Y(pr.yc);
+      while (placed.some((q) => Math.hypot(q[0] - nx, q[1] - ny) < 20)) nx += 22;
+      placed.push([nx, ny]);
+      s += '<circle class="sec-num" cx="' + nx + '" cy="' + ny + '" r="9"/><text class="sec-numt" x="' + nx + '" y="' + (ny + 4) + '" text-anchor="middle">' + (i + 1) + '</text>';
     });
     if (sol && opt.centroid !== false) {
       const cx = X(sol.xb), cy = Y(sol.yb);
@@ -134,6 +139,8 @@
   const R = (x0, y0, b, h, sign) => ({ type: 'rect', x0, y0, b, h, sign: sign || 1 });
   const T = (x0, y0, b, h, corner, sign) => ({ type: 'tri', x0, y0, b, h, corner, sign: sign || 1 });
   RM.SECTIONS = [
+    { id: 'pfm', src: 'Prova Final 2026.1 – manhã', title: 'Placa 10,5 × 10,5 com furo 3,5 × 3,5 no centro', unit: 'cm', desc: 'Os CGs das duas peças coincidem: não precisa de A·d². Gabarito: Ix = Iy = 1000,42 cm⁴.', pieces: [R(-5.25, -5.25, 10.5, 10.5), R(-1.75, -1.75, 3.5, 3.5, -1)] },
+    { id: 'pfn', src: 'Prova Final 2026.1 – noite', title: 'Placa 10,5 × 10,5 com rasgo 3,5 × 7,5', unit: 'cm', desc: 'Recorte que sai da base: ȳ muda e entra A·d² em Ix. Gabarito: ȳ = 0,47 cm, Ix = 812,29 e Iy = 986,13 cm⁴.', pieces: [R(-5.25, -5.25, 10.5, 10.5), R(-1.75, -5.25, 3.5, 7.5, -1)] },
     { id: 'p4m', src: 'Prova 4EE 2026.1 – manhã', title: 'Seção em “L” (80 × 160 cm)', unit: 'cm', desc: 'Alma 20 × 80 + aba 140 × 20. Gabarito: Ix = 1,863 × 10⁶ e Iy = 1,114 × 10⁷ cm⁴.', pieces: [R(0, 0, 20, 80), R(20, 0, 140, 20)] },
     { id: 'p4n', src: 'Prova 4EE 2026.1 – noite', title: 'Seção em “Z” (mm)', unit: 'mm', desc: 'Três retângulos. Gabarito: Ix = 6,295 × 10⁷ mm⁴ e Iy = 2,063 × 10⁷ mm⁴.', pieces: [R(-60, 160, 100, 40), R(0, 40, 40, 120), R(0, 0, 120, 40)] },
     { id: 'l09-1', src: 'Lista 09 – Q01', title: 'T invertido', unit: 'cm', desc: 'Aba 8 × 2 embaixo e alma 2 × 5. x̄ = 0; ȳ = 2,35; Ix = 101,55; Iy = 88,67.', pieces: [R(-1, 2, 2, 5), R(-4, 0, 8, 2)] },
@@ -148,7 +155,14 @@
 
   /* ---------- gerador ---------- */
   RM.genSection = function (rng, tpl) {
-    tpl = tpl || rng.pick(['L', 'T', 'I', 'Z', 'U', 'furo', 'caixao', 'furo2', 'Isub', 'escada', 'cruz', 'Iassim']);
+    tpl = tpl || rng.pick(['L', 'T', 'I', 'Z', 'U', 'furo', 'placa', 'caixao', 'furo2', 'Isub', 'escada', 'cruz', 'Iassim']);
+    if (tpl === 'placa') {
+      const B = rng.pick([8, 9, 10, 10.5, 12, 15]), b = rng.pick([2, 2.5, 3, 3.5, 4]), kind = rng.pick(['centro', 'centro', 'rasgo', 'rasgo', 'ret']);
+      const h = kind === 'centro' ? b : rng.pick([4, 5, 6, 7.5].filter((v) => v < B - 1));
+      const hy = kind === 'rasgo' ? (rng.chance(0.5) ? -B / 2 : B / 2 - h) : -h / 2;
+      const pieces = [R(-B / 2, -B / 2, B, B), R(-b / 2, hy, b, h, -1)];
+      return { pieces, unit: 'cm', title: kind === 'centro' ? 'Placa com furo quadrado no centro' : kind === 'rasgo' ? 'Placa com rasgo saindo da borda' : 'Placa com furo retangular no centro', sol: RM.sectionSolve(pieces) };
+    }
     const big = rng.chance(0.4);
     const m = big ? 10 : 1, unit = big ? 'mm' : 'cm';
     const p = (a) => rng.pick(a) * m;

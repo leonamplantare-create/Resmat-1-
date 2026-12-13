@@ -553,7 +553,207 @@
   }
   const sec = (id) => RM.SECTIONS.find((e) => e.id === id);
 
+  /* ---------- Final: questões de calcular ---------- */
+  const big = (v) => (Math.abs(v) >= 1e4 ? RM.sci(v) : F(v));
+  const eqs = (list) => list.map((e) => '<div class="eq-t">' + e.title + '</div><div class="eq">' + e.eq + '</div>').join('');
+  function reactFields(model, sol) {
+    const out = [];
+    sol.reactions.forEach((r) => {
+      const nm = nname(model, r.n);
+      if (Math.abs(r.Rx) > 1e-6) out.push({ lab: 'H<sub>' + nm + '</sub> (kN, + →)', v: r.Rx });
+      if (Math.abs(r.Ry) > 1e-6) out.push({ lab: 'V<sub>' + nm + '</sub> (kN, + ↑)', v: r.Ry });
+      if (Math.abs(r.M || 0) > 1e-6) out.push({ lab: 'M<sub>' + nm + '</sub> (kN·m, + ↺)', v: r.M });
+    });
+    return out;
+  }
+  const reactExpl = (model, sol) => '<p>Desenhe as reações, escreva <b>ΣM = 0</b> num apoio (anti-horário +) para achar uma, depois <b>ΣFy = 0</b> e <b>ΣFx = 0</b>.</p>' + eqs(RM.reactionSteps(model, sol).eqs) + '<p class="small"><b>Resultado:</b> ' + reactionsTxt(model, sol.reactions) + '</p>';
+
+  // Q1 da Final: treliça + tensão e deformação de uma barra
+  const MATS = [{ E: 180, t: 'E = 180 MPa (= 180 × 10³ kPa), como na Final' }, { E: 180, t: 'E = 180 MPa (= 180 × 10³ kPa), como na Final' }, { E: 12000, t: 'E = 12 GPa (madeira)' }, { E: 70000, t: 'E = 70 GPa (alumínio)' }, { E: 200000, t: 'E = 200 GPa (aço)' }];
+  function qTrelAx(rng, preset) {
+    let model, sol, bar, Acm, mat, src, sub;
+    if (preset) {
+      model = RM.mk('truss', [['A', 0, 0], ['D', 2, 2], ['C', 4, 0], ['E', 6, 2], ['B', 8, 0]],
+        [['A', 'D'], ['D', 'C'], ['C', 'E'], ['E', 'B'], ['D', 'E'], ['A', 'C'], ['C', 'B']], [['A', 'roller'], ['B', 'pin']], [['D', 3, 0], ['C', 0, -8]]);
+      sol = RM.solve(model); bar = model.members.findIndex((m, k) => mname(model, k) === (preset.which === 'm' ? 'EB' : 'AD'));
+      Acm = 33.6; mat = MATS[0]; src = preset.src; sub = 'Treliça em “W”, barra ' + mname(model, bar);
+    } else {
+      const g = RM.generate('trelica', Math.floor(rng() * 1e9) + 1, rng.chance(0.65) ? 'final' : undefined);
+      model = g.model; sol = g.sol; src = 'Gerada aleatoriamente (estilo Final Q1)'; sub = g.title;
+      const sup = new Set(model.supports.map((s) => s.n));
+      const nz = sol.members.map((m, k) => k).filter((k) => Math.abs(sol.members[k].N0) > 0.05);
+      const geo = (k) => { const m = model.members[k], a = model.nodes[m.i], b = model.nodes[m.j]; return Math.abs(a.x - b.x) > 1e-9 && Math.abs(a.y - b.y) > 1e-9; };
+      const pref = nz.filter((k) => geo(k) && (sup.has(model.members[k].i) || sup.has(model.members[k].j)));
+      bar = rng.pick(pref.length && rng.chance(0.7) ? pref : nz);
+      Acm = rng.pick([12, 20, 25, 33.6, 40, 50]); mat = rng.pick(MATS);
+    }
+    const mm = model.members[bar], a = model.nodes[mm.i], b = model.nodes[mm.j], nm = mname(model, bar);
+    const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y), L = Math.hypot(dx, dy);
+    const N = sol.members[bar].N0, Am = Acm * 1e-4, sk = N / Am, sM = sk / 1000, eps = sM / mat.E, dm = eps * L;
+    const useCm = Math.abs(dm) >= 1e-3, dU = useCm ? dm * 100 : dm * 1000, uD = useCm ? 'cm' : 'mm';
+    const tipo = N < 0 ? 'compressão' : 'tração', def = N < 0 ? 'encurtamento' : 'alongamento';
+    const ts = RM.trussSteps(model, sol);
+    const upto = ts.findIndex((s) => s.unk.indexOf(nm) >= 0);
+    let shortcut = '';
+    [mm.i, mm.j].some((n) => {
+      const ks = model.members.map((m, k) => k).filter((k) => model.members[k].i === n || model.members[k].j === n);
+      if (ks.length !== 2) return false;
+      const k2 = ks.find((k) => k !== bar);
+      const dir = (k) => { const m = model.members[k], o = m.i === n ? m.j : m.i, P = model.nodes[n], Q = model.nodes[o], l = Math.hypot(Q.x - P.x, Q.y - P.y); return { x: (Q.x - P.x) / l, y: (Q.y - P.y) / l }; };
+      const e1 = dir(bar), e2 = dir(k2);
+      const ax = Math.abs(e2.y) < 1e-9 ? 'y' : Math.abs(e2.x) < 1e-9 ? 'x' : null;
+      if (!ax) return false;
+      const terms = [];
+      (model.loads || []).forEach((l) => { const v = ax === 'y' ? l.Fy : l.Fx; if (l.n === n && v) terms.push({ v, t: 'carga' }); });
+      sol.reactions.forEach((r) => { const v = ax === 'y' ? r.Ry : r.Rx; if (r.n === n && Math.abs(v) > 1e-9) terms.push({ v, t: (ax === 'y' ? 'V' : 'H') + '<sub>' + nname(model, n) + '</sub>' }); });
+      const F0 = terms.reduce((s, t) => s + t.v, 0), c = ax === 'y' ? e1.y : e1.x;
+      if (Math.abs(c) < 1e-9 || Math.abs(-F0 / c - N) > 0.01) return false;
+      const lhs = terms.map((t, i) => (t.v < 0 ? '− ' : i ? '+ ' : '') + F(Math.abs(t.v))).join(' ') || '0';
+      shortcut = '<div class="eq-t">Jeito rápido (o do gabarito): nó ' + nname(model, n) + ', que só tem as barras ' + nm + ' e ' + mname(model, k2) + '</div>' +
+        '<p class="small">A barra ' + mname(model, k2) + ' é ' + (ax === 'y' ? 'horizontal, então não tem componente vertical' : 'vertical, então não tem componente horizontal') + '. Uma equação só (ΣF' + ax + ') já dá o N<sub>' + nm + '</sub>:</p>' +
+        '<div class="eq">ΣF<sub>' + ax + '</sub> = 0: ' + lhs + ' ' + (c < 0 ? '−' : '+') + ' N<sub>' + nm + '</sub>·' + F(Math.abs(c), 3) + ' = 0 ⇒ N<sub>' + nm + '</sub> = ' + F(-F0) + ' / ' + F(c, 3) + ' = <b>' + F(N) + ' kN</b></div>';
+      return true;
+    });
+    const nodeTxt = ts.slice(0, upto + 1).map((s) => '<div class="eq-t">Nó ' + s.node + (s.kn.length ? ' (já sei: ' + s.kn.join(', ') + ')' : '') + '</div>' + s.lines.map((l) => '<div class="eq">' + l + '</div>').join('') + s.res.map((r) => '<div class="res small">' + r + '</div>').join('')).join('');
+    const items = [
+      numItem('r', 'a) Reações de apoio', 1, reactFields(model, sol), reactExpl(model, sol)),
+      numItem('n', 'b) Esforço normal na barra ' + nm, 1.5, [{ lab: 'N<sub>' + nm + '</sub> (kN, + tração / − compressão)', v: N }],
+        '<p><b>Método dos nós:</b> comece num nó com no máximo 2 barras desconhecidas (de preferência um apoio, porque a reação já é conhecida). Suponha todas as barras <b>tracionadas</b> (seta saindo do nó). Se der negativo, é compressão.</p><p class="small">Barra inclinada: a componente vertical é N·sen θ e a horizontal é N·cos θ. Aqui sen θ = ' + F(dy / L, 3) + ' e cos θ = ' + F(dx / L, 3) + ' (cateto ÷ comprimento).</p>' + (shortcut ? shortcut + '<details><summary>Ver pelo caminho completo (nó a nó)</summary>' + nodeTxt + '</details>' : nodeTxt) +
+        '<div class="note ' + (N < 0 ? 'warn' : 'ok') + '">N<sub>' + nm + '</sub> = <b>' + F(N) + ' kN</b> ⇒ ' + tipo + '.</div>'),
+      numItem('s', 'c) Tensão normal na barra ' + nm, 1, [{ lab: 'σ (MPa, com sinal)', v: sM, rtol: 0.02 }],
+        '<div class="eq">σ = N / A = ' + F(N) + ' kN / (' + F(Acm) + ' × 10⁻⁴ m²) = ' + F(sk) + ' kN/m² (kPa)</div><div class="eq">÷ 1000 ⇒ σ = <b>' + F(sM, 3) + ' MPa</b> (' + tipo + ')</div><p class="small muted">Atenção à unidade: 1 cm² = 10⁻⁴ m², e 1 kN/m² = 1 kPa = 10⁻³ MPa.</p>'),
+      numItem('d', 'd) Deformação da barra ' + nm, 1.5, [{ lab: 'ε (%, com sinal)', v: eps * 100, rtol: 0.02 }, { lab: 'δ (' + uD + ', − encurtamento)', v: dU, rtol: 0.02 }],
+        '<p><b>Comprimento da barra</b> (Pitágoras): L² = ' + F(dx) + '² + ' + F(dy) + '² ⇒ L = ' + F(L) + ' m</p>' +
+        '<div class="eq-t">Jeito 1 (direto)</div><div class="eq">δ = N·L / (E·A) = ' + F(N) + ' × ' + F(L) + ' / (' + F(mat.E) + ' × 10³ kPa × ' + F(Acm) + ' × 10⁻⁴ m²) = ' + F(dm, 5) + ' m</div>' +
+        '<div class="eq-t">Jeito 2 (da professora: primeiro ε)</div><div class="eq">ε = σ / E = ' + F(sM, 3) + ' / ' + F(mat.E) + ' = ' + RM.fmt(eps, 6) + ' = ' + F(eps * 100, 4) + ' %</div><div class="eq">δ = ε · L = ' + RM.fmt(eps, 6) + ' × ' + F(L) + ' = ' + F(dm, 5) + ' m</div>' +
+        '<div class="note">δ = <b>' + F(dU, 3) + ' ' + uD + '</b> ⇒ ' + def + ' (o sinal de δ é o mesmo do N).</div>')
+    ];
+    const W = 620;
+    return {
+      kind: 'trelax', title: 'Treliça, tensão e deformação', src, sub,
+      statement: 'A treliça da figura está submetida ao carregamento indicado (cotas em m). Todas as barras têm área A = ' + F(Acm) + ' cm² e ' + mat.t + '. Determine: (a) as reações de apoio; (b) o esforço normal na barra <b>' + nm + '</b>, dizendo se é tração ou compressão; (c) a tensão normal nessa barra; (d) a deformação específica ε e o alongamento ou encurtamento δ da barra.',
+      items, figA: '<div class="figA">' + figBox(RM.draw(model, { width: W }), 'Treliça e cargas') + '</div>', figB: '',
+      figC: '<div class="figA">' + figBox(RM.draw(model, { width: W, loads: false, reactions: sol.reactions, truss: { N: sol.members.map((m) => m.N0), names: true }, dims: false }), 'Todas as barras (+ tração, − compressão)') + '</div>'
+    };
+  }
+
+  // Q3 da Final: viga com reações e diagramas V e M
+  function supportSides(model, sol) {
+    const pts = [];
+    model.supports.forEach((s) => {
+      const n = s.n, nm = nname(model, n);
+      const kl = model.members.findIndex((m) => m.j === n), kr = model.members.findIndex((m) => m.i === n);
+      if (kl >= 0) pts.push({ lab: 'V logo à esquerda de ' + nm, v: sol.members[kl].VL });
+      if (kr >= 0) pts.push({ lab: 'V logo à direita de ' + nm, v: sol.members[kr].V0 });
+    });
+    return pts;
+  }
+  function qVigaCalc(rng, preset) {
+    let model, sol, title, src;
+    if (preset) { model = preset.model; sol = RM.solve(model); title = preset.title; src = preset.src; }
+    else {
+      for (let t = 0; t < 30; t++) {
+        const g = RM.generate('viga', Math.floor(rng() * 1e9) + 1, rng.pick(['dupla', 'dupla', 'dupla', 'balanco', 'biapoiada', 'gerber', 'engaste']));
+        model = g.model; sol = g.sol; title = g.title;
+        if (sol.members.some((m) => m.ext) || t > 25) break;
+      }
+      src = 'Gerada aleatoriamente (estilo Final Q3)';
+    }
+    const walk = RM.beamWalk(model, sol);
+    const Vf = supportSides(model, sol);
+    const Mf = [];
+    model.supports.forEach((s) => {
+      const k = model.members.findIndex((m) => m.j === s.n), k2 = model.members.findIndex((m) => m.i === s.n);
+      const v = k >= 0 ? sol.members[k].ML : sol.members[k2].M0;
+      if (Math.abs(v) > 0.01) Mf.push({ lab: 'M em ' + nname(model, s.n) + ' (kN·m)', v });
+    });
+    const hang = [];
+    sol.members.forEach((m, k) => {
+      const mm = model.members[k], q = mm.w && mm.w.y ? Math.abs(mm.w.y) : 0;
+      if (m.ext) Mf.push({ lab: 'M máximo em ' + mname(model, k) + ' (onde V = 0)', v: m.ext.M });
+      if (q) hang.push('<div class="eq">' + mname(model, k) + ': q·L²/8 = ' + F(q) + ' × ' + F(m.L) + '² / 8 = ' + F(q * m.L * m.L / 8) + ' kN·m ⇒ M no meio do trecho = (' + F(m.M0) + ' + ' + F(m.ML) + ')/2 + ' + F(q * m.L * m.L / 8) + ' = ' + F((m.M0 + m.ML) / 2 + q * m.L * m.L / 8) + '</div>');
+    });
+    const D = RM.diagrams(model, sol), W = 620;
+    const items = [
+      numItem('r', 'a) Reações de apoio', 1.5, reactFields(model, sol), reactExpl(model, sol)),
+      numItem('v', 'b) Esforço cortante nos apoios', 1.5, Vf, '<p>Ande da esquerda para a direita: força para cima faz o V <b>subir</b>, para baixo faz <b>descer</b>; carga distribuída faz o V descer em <b>linha inclinada</b>.</p><ol class="tight small">' + walk.V.map((t) => '<li>' + t + '</li>').join('') + '</ol>'),
+      numItem('m', 'c) Momento fletor (nos apoios e o máximo)', 2, Mf, '<p>O momento muda o tanto da <b>área do diagrama de V</b>. Nos balanços o momento sobre o apoio sai <b>negativo</b> (tração em cima), como no gabarito.</p><ol class="tight small">' + walk.M.map((t) => '<li>' + t + '</li>').join('') + '</ol>' +
+        (hang.length ? '<div class="eq-t">Para desenhar a parábola (método do gabarito: “pendurar” q·L²/8)</div><p class="small">Ligue os momentos das pontas do trecho com uma reta tracejada e, no meio dela, desça q·L²/8. Isso dá o valor <b>no meio</b> do trecho (não é o máximo, a não ser que o trecho seja simétrico).</p>' + hang.join('') : ''))
+    ];
+    return {
+      kind: 'vigacalc', title: 'Viga: reações, V e M', src, sub: title,
+      statement: 'Para a viga da figura (cargas em kN e kN/m, cotas em m), calcule as reações de apoio e trace os diagramas de esforço cortante (V) e momento fletor (M) em desenho proporcional. Informe os valores nos apoios e o momento máximo de cada vão. Use a convenção do gabarito: V positivo subindo pela esquerda; M negativo quando traciona em cima.',
+      items, figA: '<div class="figA">' + figBox(RM.draw(model, { width: W }), 'Viga e cargas') + '</div>', figB: '',
+      figC: '<div class="figs1">' + figBox(RM.draw(model, { width: W, loads: false, reactions: sol.reactions, dims: false }), 'Reações') + figBox(RM.draw(model, { width: W, loads: false, dims: false, diagram: { kind: 'V', data: D } }), 'Cortante V') + figBox(RM.draw(model, { width: W, loads: false, dims: false, diagram: { kind: 'M', data: D } }), 'Momento M') + '</div>'
+    };
+  }
+
+  // 2ª EE: pórtico de calcular
+  function qPorticoCalc(rng) {
+    const g = RM.generate('portico', Math.floor(rng() * 1e9) + 1);
+    const model = g.model, sol = g.sol, W = 620;
+    const Mf = [], seen = new Set();
+    model.nodes.forEach((nd, n) => {
+      const ks = model.members.map((m, k) => k).filter((k) => model.members[k].i === n || model.members[k].j === n);
+      const vals = ks.map((k) => ({ k, v: Math.abs(model.members[k].i === n ? sol.members[k].M0 : sol.members[k].ML) })).filter((x) => x.v > 0.01);
+      if (!vals.length) return;
+      const same = vals.every((x) => Math.abs(x.v - vals[0].v) < 0.01);
+      if (same) { const key = nd.name; if (!seen.has(key)) { seen.add(key); Mf.push({ lab: '|M| no nó ' + nd.name + ' (kN·m)', v: vals[0].v }); } }
+      else vals.forEach((x) => Mf.push({ lab: '|M| em ' + nd.name + ' na barra ' + mname(model, x.k) + ' (kN·m)', v: x.v }));
+    });
+    sol.members.forEach((m, k) => { if (m.ext && Math.abs(m.ext.M) > 0.01) Mf.push({ lab: '|M| máximo em ' + mname(model, k) + ' (kN·m)', v: Math.abs(m.ext.M) }); });
+    const Nf = [];
+    sol.members.forEach((m, k) => { if (Math.abs(m.N0) > 0.01 && Math.abs(m.N0 - m.NL) < 1e-6 && Nf.length < 3) Nf.push({ lab: 'N em ' + mname(model, k) + ' (kN, − compressão)', v: m.N0 }); });
+    const D = RM.diagrams(model, sol);
+    const ends = sol.members.map((m, k) => mname(model, k) + ': N ' + F(m.N0) + (Math.abs(m.N0 - m.NL) > 1e-6 ? ' → ' + F(m.NL) : '') + ' · V ' + F(m.V0) + ' → ' + F(m.VL) + ' · M ' + F(m.M0) + ' → ' + F(m.ML) + (m.ext ? ' (extremo ' + F(m.ext.M) + ')' : '')).join('<br>');
+    const items = [
+      numItem('r', 'a) Reações de apoio', 1.5, reactFields(model, sol), reactExpl(model, sol)),
+      numItem('m', 'b) Momentos fletores (em módulo)', 2, Mf.slice(0, 6), '<p>Corte a estrutura logo antes do nó e some os momentos de tudo que ficou de um lado. Num nó com só duas barras (canto), o momento que sai de uma é o mesmo que entra na outra.</p><p class="small">' + ends + '</p>'),
+      numItem('n', 'c) Esforço normal', 1, Nf.length ? Nf : [{ lab: 'N em ' + mname(model, 0) + ' (kN)', v: sol.members[0].N0 }], '<p>N é a força <b>ao longo</b> da barra. No pilar, pegue as forças verticais de um lado do corte (reação para cima empurrando o pilar ⇒ compressão, −). Na viga, as forças horizontais.</p><p class="small">' + ends + '</p>')
+    ];
+    return {
+      kind: 'porticocalc', title: 'Pórtico: reações e esforços', src: 'Gerada aleatoriamente (estilo 2ª EE)', sub: g.title,
+      statement: 'Para o pórtico da figura (cargas em kN e kN/m, cotas em m), calcule as reações de apoio, os momentos fletores nos nós e o esforço normal nas barras, e trace os diagramas N, V e M.',
+      items, figA: '<div class="figA">' + figBox(RM.draw(model, { width: W }), 'Pórtico e cargas') + '</div>', figB: '',
+      figC: '<div class="figs2">' + ['N', 'V', 'M'].map((k) => figBox(RM.draw(model, { width: W, loads: false, dims: false, diagram: { kind: k, data: D } }), { N: 'Normal N', V: 'Cortante V', M: 'Momento M' }[k])).join('') + '</div>'
+    };
+  }
+
+  // 2ª EE: treliça de calcular (todas as barras)
+  function qTrelCalc(rng) {
+    const g = RM.generate('trelica', Math.floor(rng() * 1e9) + 1);
+    const model = g.model, sol = g.sol, W = 620;
+    const ts = RM.trussSteps(model, sol);
+    const items = [
+      numItem('r', 'a) Reações de apoio', 1, reactFields(model, sol), reactExpl(model, sol)),
+      numItem('b', 'b) Esforço em todas as barras', 3, sol.members.map((m, k) => ({ lab: 'N<sub>' + mname(model, k) + '</sub> (kN, ± )', v: m.N0 })),
+        '<p>Nó a nó, sempre começando por um nó com no máximo <b>2 barras desconhecidas</b>. Suponha tração (seta saindo do nó); resultado negativo = compressão.</p>' + ts.map((s) => '<div class="eq-t">Nó ' + s.node + '</div>' + s.lines.map((l) => '<div class="eq">' + l + '</div>').join('') + s.res.map((r) => '<div class="res small">' + r + '</div>').join('')).join(''))
+    ];
+    return {
+      kind: 'trelcalc', title: 'Treliça: esforço em todas as barras', src: 'Gerada aleatoriamente (estilo 2ª EE)', sub: g.title,
+      statement: 'Determine as reações de apoio e o esforço normal em todas as barras da treliça (cargas em kN, cotas em m). Indique tração (+) ou compressão (−).',
+      items, figA: '<div class="figA">' + figBox(RM.draw(model, { width: W }), 'Treliça e cargas') + '</div>', figB: '',
+      figC: '<div class="figA">' + figBox(RM.draw(model, { width: W, loads: false, reactions: sol.reactions, truss: { N: sol.members.map((m) => m.N0), names: true }, dims: false }), 'Esforços (+ tração, − compressão)') + '</div>'
+    };
+  }
+
+  const FINAL_BEAM = {
+    m: { src: 'Prova Final 2026.1 – manhã', title: 'Viga com dois balanços (manhã)', model: RM.mk('beam', [['C', 0, 0], ['A', 3.5, 0], ['B', 17, 0], ['D', 21.5, 0]], [['C', 'A'], ['A', 'B', { wy: -1.75 }], ['B', 'D', { wy: -1.75 }]], [['A', 'pin'], ['B', 'roller']], [['C', 0, -4.2]]) },
+    n: { src: 'Prova Final 2026.1 – noite', title: 'Viga com dois balanços (noite)', model: RM.mk('beam', [['C', 0, 0], ['A', 3, 0], ['B', 12, 0], ['D', 14.5, 0]], [['C', 'A', { wy: -1.25 }], ['A', 'B', { wy: -1.25 }], ['B', 'D']], [['A', 'pin'], ['B', 'roller']], [['D', 0, -3]]) }
+  };
+
+  const T3 = 10 / 3;
+  RM.CALC = ['sapata', 'mohr4', 'inercia', 'trelax', 'vigacalc', 'porticocalc', 'trelcalc'];
   RM.MODES = {
+    'final': { name: 'Estilo Final: treliça + inércia + viga', desc: 'Igual à Final de 2026.1: Q1 treliça com tensão e deformação, Q2 inércia (placa com furo ou seção composta) e Q3 viga com reações, V e M. Valores novos a cada vez.', parts: [['trelax', T3], ['inercia', T3, null, 'placa'], ['vigacalc', T3]], calc: true },
+    'finalmix': { name: 'Final surpresa: qualquer assunto', desc: '3 questões sorteadas entre todos os assuntos do semestre: treliça, viga, pórtico, inércia, Mohr, sapata e tensão/deformação.', parts: [['any', T3], ['any', T3], ['any', T3]], calc: true },
+    'finalall': { name: 'Final completa: todos os assuntos', desc: 'Uma questão de cada assunto (6 questões): para revisar tudo de uma vez.', parts: [['trelax', 10 / 6], ['vigacalc', 10 / 6], ['porticocalc', 10 / 6], ['inercia', 10 / 6], ['mohr4', 10 / 6], ['sapata', 10 / 6]], calc: true },
+    'pfm': { name: 'Prova real Final – manhã', desc: 'A Final de 2026.1 (manhã), reconstruída a partir do gabarito.', parts: [['trelax', T3, 'm'], ['inercia', T3, 'fm'], ['vigacalc', T3, 'm']], fixed: true, calc: true },
+    'pfn': { name: 'Prova real Final – noite', desc: 'A Final de 2026.1 (noite), reconstruída a partir do gabarito.', parts: [['trelax', T3, 'n'], ['inercia', T3, 'fn'], ['vigacalc', T3, 'n']], fixed: true, calc: true },
+    'vigacalc': { name: 'Só viga (calcular)', desc: 'Reações, V nos apoios, M nos apoios e Mmáx (10 pontos).', parts: [['vigacalc', 10]], calc: true },
+    'trelax': { name: 'Só treliça + deformação', desc: 'Reações, N numa barra, σ, ε e δ (10 pontos).', parts: [['trelax', 10]], calc: true },
+    'porticocalc': { name: 'Só pórtico (calcular)', desc: 'Reações, momentos nos nós e normal (10 pontos).', parts: [['porticocalc', 10]], calc: true },
+    'trelcalc': { name: 'Só treliça (todas as barras)', desc: 'Reações e esforço em todas as barras (10 pontos).', parts: [['trelcalc', 10]], calc: true },
     '4ee': { name: 'Estilo 4EE: sapata + Mohr + inércia', desc: 'Igual à 4ª prova: Q1 pilar/sapata (3,0), Q2 estado plano e Mohr (3,0) e Q3 inércia (4,0), com valores novos.', parts: [['sapata', 3], ['mohr4', 3], ['inercia', 4]], calc: true },
     'p4m': { name: 'Prova real 4EE – manhã', desc: 'A 4ª prova de 2026.1 (manhã) com os dados do gabarito.', parts: [['sapata', 3, 'm'], ['mohr4', 3, 'm'], ['inercia', 4, 'm']], fixed: true, calc: true },
     'p4n': { name: 'Prova real 4EE – noite', desc: 'A 4ª prova de 2026.1 (noite) com os dados do gabarito.', parts: [['sapata', 3, 'n'], ['mohr4', 3, 'n'], ['inercia', 4, 'n']], fixed: true, calc: true },
@@ -572,7 +772,9 @@
   };
 
   RM.CUSTOM_TOPICS = [
-    ['sapata', 'Pilar e sapata (4ª)', true], ['mohr4', 'Estado plano e Mohr (4ª)', true], ['inercia', 'Momento de inércia (4ª)', true],
+    ['trelax', 'Treliça + tensão/deformação (Final)', true], ['inercia', 'Momento de inércia (4ª e Final)', true], ['vigacalc', 'Viga: reações, V e M (Final)', true],
+    ['sapata', 'Pilar e sapata (4ª)'], ['mohr4', 'Estado plano e Mohr (4ª)'],
+    ['porticocalc', 'Pórtico: calcular (2ª)'], ['trelcalc', 'Treliça: todas as barras (2ª)'],
     ['viga', 'Viga: ache o erro (3ª)'], ['portico', 'Pórtico: ache o erro (3ª)'], ['trelica', 'Treliça: ache o erro (3ª)'],
     ['tensao', 'Estado de tensões: ache o erro'], ['axial', 'Barra axial: ache o erro']
   ];
@@ -580,8 +782,8 @@
     const parts = [];
     list.forEach((x) => { for (let i = 0; i < x[1]; i++) parts.push([x[0], 0]); });
     parts.forEach((p) => { p[1] = 10 / parts.length; });
-    const calc = parts.every((p) => ['sapata', 'mohr4', 'inercia'].includes(p[0]));
-    const mixed = !calc && parts.some((p) => ['sapata', 'mohr4', 'inercia'].includes(p[0]));
+    const calc = parts.every((p) => RM.CALC.includes(p[0]));
+    const mixed = !calc && parts.some((p) => RM.CALC.includes(p[0]));
     RM.MODES.custom = { name: 'Prova personalizada', desc: '', parts, calc, mixed };
     RM.customStr = list.filter((x) => x[1] > 0).map((x) => x[0] + '.' + x[1]).join(',');
     return parts.length;
@@ -590,15 +792,27 @@
   RM.buildExam = function (mode, seed) {
     const M = RM.MODES[mode];
     const rng = RM.rng(seed);
-    return M.parts.map((p) => {
-      let q;
-      if (p[0] === 'viga') q = qFrameLike(rng, 'viga', p[2] ? presetBeam(p[2]) : null);
+    let pool = M.parts.some((p) => p[0] === 'any') ? rng.shuffle(['trelax', 'vigacalc', 'inercia', 'mohr4', 'sapata', 'porticocalc', 'trelcalc']) : [];
+    return M.parts.map((p0) => {
+      let q, p = p0;
+      if (p[0] === 'any') {
+        const t = pool.shift();
+        if (t === 'trelax') pool = pool.filter((x) => x !== 'trelcalc');
+        if (t === 'trelcalc') pool = pool.filter((x) => x !== 'trelax');
+        p = [t, p0[1]];
+      }
+      if (p[0] === 'trelax') q = qTrelAx(rng, p[2] ? { which: p[2], src: FINAL_BEAM[p[2]].src } : null);
+      else if (p[0] === 'vigacalc') q = qVigaCalc(rng, p[2] ? FINAL_BEAM[p[2]] : null);
+      else if (p[0] === 'porticocalc') q = qPorticoCalc(rng);
+      else if (p[0] === 'trelcalc') q = qTrelCalc(rng);
+      else if (p[0] === 'inercia' && p[3] === 'placa' && rng.chance(0.5)) { const g = RM.genSection(RM.rng(Math.floor(rng() * 1e9) + 1), 'placa'); q = qInercia(rng, { src: 'Gerada aleatoriamente (estilo Final Q2)', title: g.title, unit: g.unit, pieces: g.pieces }); }
+      else if (p[0] === 'viga') q = qFrameLike(rng, 'viga', p[2] ? presetBeam(p[2]) : null);
       else if (p[0] === 'portico') q = qFrameLike(rng, 'portico', null);
       else if (p[0] === 'trelica') q = qTruss(rng, p[2] ? presetTruss(p[2]) : null);
       else if (p[0] === 'tensao') q = qStress(rng);
       else if (p[0] === 'sapata') q = qSapata(rng, p[2] ? RM.SAPATA_EX.find((e) => e.id === p[2]) : null);
       else if (p[0] === 'mohr4') q = qMohr4(rng, p[2] ? (p[2] === 'm' ? { src: 'Prova 4EE – manhã', sx: 2, sy: -8, txy: -5 } : { src: 'Prova 4EE – noite', sx: 15, sy: -18, txy: -7 }) : null);
-      else if (p[0] === 'inercia') q = qInercia(rng, p[2] ? sec(p[2] === 'm' ? 'p4m' : 'p4n') : null);
+      else if (p[0] === 'inercia') q = qInercia(rng, p[2] ? sec({ m: 'p4m', n: 'p4n', fm: 'pfm', fn: 'pfn' }[p[2]]) : null);
       else q = qAxial(rng);
       const sw = q.items.reduce((a, it) => a + it.w, 0);
       q.pts = p[1];
@@ -608,6 +822,16 @@
   };
 
   function parseSci(s) { return RM.parse(s); }
+  function small(v) { return Math.abs(v) < 0.1 && Math.abs(v) > 1e-12 ? String(Number(v.toPrecision(3))).replace('.', ',') : F(v); }
+
+  /* prova resolvida (para a página da Final): enunciado, figura e resolução de cada item */
+  RM.renderSolved = function (root, mode) {
+    const exam = RM.buildExam(mode, 1);
+    root.innerHTML = exam.map((q, qi) => '<div class="solved"><h3>Questão ' + (qi + 1) + ' — ' + q.title + '</h3><p class="small muted">' + q.sub + '</p><p class="statement">' + q.statement + '</p>' + q.figA +
+      '<details><summary>Ver resolução passo a passo (formato do gabarito)</summary>' +
+      q.items.map((it) => '<div class="solitem"><h4>' + it.title + '</h4>' + (it.fields ? '<div class="note ok">' + it.fields.map((f) => f.lab + ' = <b>' + (Math.abs(f.v) >= 1e4 ? RM.sci(f.v) : small(f.v)) + '</b>').join(' &nbsp;·&nbsp; ') + '</div>' : '') + it.expl + '</div>').join('') +
+      q.figC + '</details></div>').join('');
+  };
 
   /* ---------- interface ---------- */
   RM.renderExam = function (root, mode, seed) {
@@ -660,13 +884,13 @@
             let right = 0;
             RM.$$('input[data-f]', box).forEach((inp, fi) => {
               const f = it.fields[fi], v = parseSci(inp.value), fb = inp.parentNode.querySelector('.fb');
-              const tol = f.tol !== undefined && f.tol < 0.1 ? Math.max(f.tol * Math.abs(f.v), 0.06) : Math.max(0.015 * Math.abs(f.v), f.tol || 0.06);
+              const tol = f.rtol ? Math.max(f.rtol * Math.abs(f.v), 1e-9) : f.tol !== undefined && f.tol < 0.1 ? Math.max(f.tol * Math.abs(f.v), 0.06) : Math.max(0.015 * Math.abs(f.v), f.tol || 0.06);
               const ok = !isNaN(v) && Math.abs(v - f.v) <= tol;
               if (ok) right++;
               inp.className = isNaN(v) ? 'bad' : ok ? 'ok' : 'bad';
               inp.disabled = true;
               fb.className = 'fb ' + (ok ? 'ok' : 'bad');
-              const shown = Math.abs(f.v) >= 1e4 ? RM.sci(f.v).replace(/<sup>/, '^').replace('</sup>', '') : F(f.v);
+              const shown = Math.abs(f.v) >= 1e4 ? RM.sci(f.v).replace(/<sup>/, '^').replace('</sup>', '') : small(f.v);
               fb.textContent = ok ? '✓ ' + shown : (isNaN(v) ? 'em branco' : '✗') + ' · correto: ' + shown;
             });
             got = it.pts * right / it.fields.length;

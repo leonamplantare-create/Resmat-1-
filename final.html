@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova Final · Resmat 1</title>
+<link rel="stylesheet" href="assets/style.css?v=20261213b">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <div class="layout">
+    <aside class="side">
+      <h4>Prova Final</h4>
+      <a href="#oque">O que caiu</a>
+      <a href="#simulados">Simulados</a>
+      <a href="#manha">Final manhã</a>
+      <a href="#noite">Final noite</a>
+      <a href="#tudo">Pode cair tudo</a>
+      <a href="#cola">Fórmulas</a>
+      <h4>Assuntos</h4>
+      <a href="trelicas.html">Treliças</a>
+      <a href="vigas.html">Vigas</a>
+      <a href="porticos.html">Pórticos</a>
+      <a href="secoes.html">Centroide e inércia</a>
+      <a href="tensoes.html">Tensões e Mohr</a>
+    </aside>
+    <main>
+      <h1>Prova Final</h1>
+      <p class="lead">A Final pode cobrar <b>qualquer assunto do semestre</b>. As provas de 2026.1 (manhã e noite) tiveram a <b>mesma estrutura</b>, só com números diferentes: três questões de <b>calcular</b>, sem “ache o erro”.</p>
+
+      <section class="card" id="oque">
+        <h2>O que caiu na Final de 2026.1</h2>
+        <div class="cols2">
+          <div>
+            <h3>Q1: treliça + tensão e deformação</h3>
+            <p class="small">Treliça em “W” (A, D, C, E, B) com 3 kN horizontal em D e 8 kN em C. Pediu o <b>esforço normal numa barra inclinada</b> (manhã: BE; noite: AD), a <b>tensão</b> σ = N/A e o <b>encurtamento</b> δ = N·L/(E·A), com A = 33,6 cm² e E = 180 MPa.</p>
+          </div>
+          <div>
+            <h3>Q2: momento de inércia de uma placa</h3>
+            <p class="small">Placa 10,5 × 10,5 cm com um vazio. Manhã: furo 3,5 × 3,5 <b>no centro</b> (CGs coincidem, não precisa de A·d²). Noite: rasgo 3,5 × 7,5 saindo da base (ȳ muda e entra A·d² em Ix).</p>
+          </div>
+          <div>
+            <h3>Q3: viga com dois balanços</h3>
+            <p class="small">Reações, diagrama de <b>cortante</b> e de <b>momento</b> em desenho proporcional. Momentos negativos sobre os apoios (balanços) e uma parábola positiva no vão.</p>
+          </div>
+          <div>
+            <h3>Como o gabarito resolve</h3>
+            <ul class="tight small">
+              <li>Treliça: <b>ΣM num apoio</b> dá uma reação; depois <b>só o nó</b> da barra pedida.</li>
+              <li>δ de dois jeitos: direto (N·L/EA) ou ε = σ/E e δ = ε·L.</li>
+              <li>Viga: M nos apoios pelo balanço e a parábola desenhada com <b>q·L²/8</b> “pendurado”.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="note warn">A pontuação de cada questão não aparece no gabarito; os simulados dividem 10 pontos por igual.</p>
+      </section>
+
+      <section class="card" id="simulados">
+        <h2>Simulados da Final</h2>
+        <div class="grid">
+          <a class="tile" href="simulado.html#mode=final"><span class="pill hot">Mais importante</span><h3>Estilo Final</h3><p>Treliça + deformação, inércia e viga, com valores novos a cada vez.</p></a>
+          <a class="tile" href="simulado.html#mode=finalmix"><span class="pill hot">Qualquer assunto</span><h3>Final surpresa</h3><p>3 questões sorteadas entre todos os assuntos do semestre.</p></a>
+          <a class="tile" href="simulado.html#mode=finalall"><span class="pill new">Revisão geral</span><h3>Final completa</h3><p>Uma questão de cada assunto: treliça, viga, pórtico, inércia, Mohr e sapata.</p></a>
+          <a class="tile" href="simulado.html#mode=pfm"><span class="pill new">Prova real</span><h3>Final – manhã</h3><p>A prova reconstruída a partir do gabarito, para você fazer e corrigir.</p></a>
+          <a class="tile" href="simulado.html#mode=pfn"><span class="pill new">Prova real</span><h3>Final – noite</h3><p>A prova reconstruída a partir do gabarito, para você fazer e corrigir.</p></a>
+          <a class="tile" href="simulado.html#custom"><span class="pill">Do seu jeito</span><h3>Monte sua prova</h3><p>Escolha quantas questões de cada assunto quiser.</p></a>
+        </div>
+      </section>
+
+      <section class="card" id="manha">
+        <h2>Final 2026.1 – manhã (reconstruída)</h2>
+        <p class="muted">Só temos o gabarito, então os enunciados foram reconstruídos a partir dele. Tente resolver antes de abrir a resolução. <a href="simulado.html#mode=pfm">Fazer como prova corrigida →</a></p>
+        <div id="solM"></div>
+      </section>
+
+      <section class="card" id="noite">
+        <h2>Final 2026.1 – noite (reconstruída)</h2>
+        <p class="muted">Mesma estrutura da manhã, com outros números e outra barra. <a href="simulado.html#mode=pfn">Fazer como prova corrigida →</a></p>
+        <div id="solN"></div>
+      </section>
+
+      <section class="card" id="tudo">
+        <h2>Pode cair qualquer assunto</h2>
+        <p class="muted">Tudo o que apareceu nas provas do semestre, com onde treinar cada um.</p>
+        <table class="tbl">
+          <tr><th>Assunto</th><th>Onde caiu</th><th>O que pedem</th><th>Treinar</th></tr>
+          <tr><td>Treliça (método dos nós)</td><td>2ª, 3ª e Final</td><td>Reações e esforço nas barras (tração/compressão)</td><td><a href="simulado.html#mode=trelcalc">calcular</a> · <a href="trelicas.html">estudo</a></td></tr>
+          <tr><td>Tensão e deformação axial</td><td>Final (Q1) e listas</td><td>σ = N/A, ε = σ/E, δ = N·L/(E·A)</td><td><a href="simulado.html#mode=trelax">calcular</a> · <a href="tensoes.html">estudo</a></td></tr>
+          <tr><td>Viga: reações, V e M</td><td>3ª e Final (Q3)</td><td>Diagramas, M nos apoios, Mmáx</td><td><a href="simulado.html#mode=vigacalc">calcular</a> · <a href="vigas.html">estudo</a></td></tr>
+          <tr><td>Pórtico: N, V e M</td><td>2ª</td><td>Reações, momentos nos nós, diagramas</td><td><a href="simulado.html#mode=porticocalc">calcular</a> · <a href="porticos.html">estudo</a></td></tr>
+          <tr><td>Centroide e momento de inércia</td><td>4ª (Q3) e Final (Q2)</td><td>x̄, ȳ, Ix, Iy (eixos paralelos, vazios com área −)</td><td><a href="simulado.html#mode=inercia">calcular</a> · <a href="secoes.html">estudo</a></td></tr>
+          <tr><td>Estado plano e Mohr</td><td>4ª (Q2)</td><td>θp, σmáx, σmín, τmáx, círculo</td><td><a href="simulado.html#mode=mohr4">calcular</a> · <a href="tensoes.html#mohrex">estudo</a></td></tr>
+          <tr><td>Pilar, placa e sapata</td><td>4ª (Q1)</td><td>σ = P/A e sapata com peso próprio</td><td><a href="simulado.html#mode=sapata">calcular</a> · <a href="tensoes.html#sapata">estudo</a></td></tr>
+          <tr><td>Ache o erro (viga, treliça, Mohr)</td><td>3ª</td><td>Avaliar uma solução pronta e apontar erros</td><td><a href="simulado.html#mode=3ee">simulado 3EE</a></td></tr>
+        </table>
+      </section>
+
+      <section class="card" id="cola">
+        <h2>Fórmulas da Final (resumo)</h2>
+        <div class="cols2">
+          <div>
+            <h3>Tensão e deformação</h3>
+            <div class="eq">σ = N / A &nbsp;·&nbsp; ε = σ / E &nbsp;·&nbsp; δ = ε·L = N·L / (E·A)</div>
+            <ul class="tight small"><li>1 cm² = 10⁻⁴ m² · 1 kPa = 1 kN/m² · 1 MPa = 1000 kPa.</li><li>N negativo ⇒ compressão ⇒ δ negativo (encurtamento).</li><li>Barra inclinada: L = √(Δx² + Δy²).</li></ul>
+          </div>
+          <div>
+            <h3>Treliça</h3>
+            <ul class="tight small"><li>ΣM num apoio (anti-horário +) ⇒ uma reação; ΣFy e ΣFx ⇒ as outras.</li><li>Nó com no máximo 2 incógnitas; suponha tração (seta saindo).</li><li>Barra a 45°: componente = N·0,707.</li></ul>
+          </div>
+          <div>
+            <h3>Viga</h3>
+            <ul class="tight small"><li>Força ↑ faz V subir; carga ↓ faz V descer; q faz V descer inclinado.</li><li>ΔM = área do V. Balanço com P na ponta: M<sub>apoio</sub> = −P·a. Balanço com q: −q·a²/2.</li><li>Mmáx onde V = 0: d₀ = V₀/q e Mmáx = M₀ + V₀·d₀/2.</li><li>Desenho: reta entre os M das pontas e q·L²/8 no meio.</li></ul>
+          </div>
+          <div>
+            <h3>Inércia</h3>
+            <ul class="tight small"><li>x̄ = ΣxA/ΣA · ȳ = ΣyA/ΣA (vazio com A negativa).</li><li>Ix = Σ(b·h³/12) + ΣA·dy² · Iy = Σ(h·b³/12) + ΣA·dx².</li><li>Se todos os CGs coincidem (furo centrado): A·d² = 0, é só somar e subtrair.</li></ul>
+          </div>
+        </div>
+      </section>
+      <footer>Enunciados reconstruídos a partir dos gabaritos da Prova Final de Resistência dos Materiais 1 (POLI/UPE, 2026.1). Tudo é calculado no navegador.</footer>
+    </main>
+  </div>
+</div>
+<script src="assets/engine.js?v=20261213b"></script>
+<script src="assets/data.js?v=20261213b"></script>
+<script src="assets/draw.js?v=20261213b"></script>
+<script src="assets/gen.js?v=20261213b"></script>
+<script src="assets/ui.js?v=20261213b"></script>
+<script src="assets/tensao.js?v=20261213b"></script>
+<script src="assets/section.js?v=20261213b"></script>
+<script src="assets/sim.js?v=20261213b"></script>
+<script>RM.shell('final.html'); RM.renderSolved(document.getElementById('solM'), 'pfm'); RM.renderSolved(document.getElementById('solN'), 'pfn');</script>
+</body>
+</html>
