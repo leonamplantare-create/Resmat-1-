@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Treliças · Resmat 1</title>
-<link rel="stylesheet" href="assets/style.css?v=20261213b">
+<link rel="stylesheet" href="assets/style.css?v=20261214a">
 </head>
 <body>
 <header id="top"></header>
@@ -16,6 +16,7 @@
       <a href="#exemplos">Exemplos</a>
       <a href="#lab">Passo a passo</a>
       <a href="#treino">Treino</a>
+      <a href="#sinais">Treino de sinais (+/−/0)</a>
       <h4>Outros assuntos</h4>
       <a href="porticos.html">Pórticos</a>
       <a href="trelicas.html">Treliças</a>
@@ -82,16 +83,30 @@
         <h2>Treino corrigido</h2>
         <div id="trRoot"></div>
       </section>
+      <section class="card" id="sinais">
+        <h2>Treino de sinais: tração (+), compressão (−) ou nula (0)</h2>
+        <p class="muted">Sem contas: olhe a treliça, clique em cada barra e diga se ela estica (+), encurta (−) ou não trabalha (0). Depois corrija e veja a deformada exagerada.</p>
+        <details class="small"><summary><b>Como pensar (3 passos)</b></summary>
+          <ol class="tight">
+            <li><b>Barras nulas primeiro.</b> Nó sem carga e sem apoio com 2 barras não alinhadas ⇒ as duas são 0. Com 3 barras, 2 alinhadas ⇒ a 3ª é 0.</li>
+            <li><b>Banzos = viga.</b> Biapoiada com carga para baixo "sorri" (M &gt; 0): banzo de cima <b>comprime</b>, de baixo <b>traciona</b>. Em balanço (M &lt; 0) é o contrário.</li>
+            <li><b>Diagonais = cortante.</b> O cortante empurra um lado do painel para cima e o outro para baixo: o retângulo vira paralelogramo. A diagonal que <b>estica</b> traciona e a que <b>encurta</b> comprime. Se a esquerda sobe em relação à direita (V &gt; 0): “\” traciona e “/” comprime; depois da carga (V &lt; 0) inverte.</li>
+          </ol>
+          <p>Diagonal que sai do apoio e sobe até o banzo de cima quase sempre comprime: ela leva a reação lá para cima.</p>
+        </details>
+        <div id="sgRoot" style="margin-top:10px"></div>
+      </section>
       <footer>Baseado nas listas, atividades e provas de Resistência dos Materiais 1 (POLI/UPE, 2026.1). Diagramas calculados no próprio navegador.</footer>
     </main>
   </div>
 </div>
-<script src="assets/engine.js?v=20261213b"></script>
-<script src="assets/data.js?v=20261213b"></script>
-<script src="assets/draw.js?v=20261213b"></script>
-<script src="assets/gen.js?v=20261213b"></script>
-<script src="assets/ui.js?v=20261213b"></script>
-<script src="assets/study.js?v=20261213b"></script>
-<script>RM.shell('trelicas.html'); RM.initStudy('trelica');</script>
+<script src="assets/engine.js?v=20261214a"></script>
+<script src="assets/data.js?v=20261214a"></script>
+<script src="assets/draw.js?v=20261214a"></script>
+<script src="assets/gen.js?v=20261214a"></script>
+<script src="assets/ui.js?v=20261214a"></script>
+<script src="assets/study.js?v=20261214a"></script>
+<script src="assets/sinais.js?v=20261214a"></script>
+<script>RM.shell('trelicas.html'); RM.initStudy('trelica'); RM.initSinais(document.getElementById('sgRoot'));</script>
 </body>
 </html>

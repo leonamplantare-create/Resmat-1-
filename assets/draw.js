@@ -146,8 +146,31 @@
       const a = model.nodes[m.i], b = model.nodes[m.j];
       let cls = 'st-member' + (model.type === 'truss' ? ' truss' : '');
       if (opt.highlight && opt.highlight.has(k)) cls += ' hl';
+      if (opt.signs && opt.signs[k]) cls += ' sg sg-' + opt.signs[k];
       svg += '<line class="' + cls + '" x1="' + X(a.x).toFixed(1) + '" y1="' + Y(a.y).toFixed(1) + '" x2="' + X(b.x).toFixed(1) + '" y2="' + Y(b.y).toFixed(1) + '"/>';
     });
+
+    // ---- deformada (exagerada) e marcas de sinal
+    if (opt.deform) {
+      const u = opt.deform, amp = opt.deformPx || 26;
+      const DX = (i) => X(model.nodes[i].x) + u[i][0] * amp, DY = (i) => Y(model.nodes[i].y) - u[i][1] * amp;
+      model.members.forEach((m, k) => {
+        const sg = opt.deformSigns ? opt.deformSigns[k] : '';
+        svg += '<line class="st-def' + (sg ? ' sg-' + sg : '') + '" x1="' + DX(m.i).toFixed(1) + '" y1="' + DY(m.i).toFixed(1) + '" x2="' + DX(m.j).toFixed(1) + '" y2="' + DY(m.j).toFixed(1) + '"/>';
+      });
+      model.nodes.forEach((n, i) => { svg += '<circle class="st-defn" cx="' + DX(i).toFixed(1) + '" cy="' + DY(i).toFixed(1) + '" r="2.6"/>'; });
+    }
+    if (opt.signs) {
+      model.members.forEach((m, k) => {
+        const sg = opt.signs[k], mk2 = opt.signMark ? opt.signMark[k] : '';
+        if (!sg && !mk2) return;
+        const a = model.nodes[m.i], b = model.nodes[m.j];
+        const mx = (X(a.x) + X(b.x)) / 2, my = (Y(a.y) + Y(b.y)) / 2;
+        const t = sg === 't' ? '+' : sg === 'c' ? '−' : sg === 'z' ? '0' : '?';
+        out.push('<g class="sg-badge' + (sg ? ' sg-' + sg : '') + (mk2 ? ' ' + mk2 : '') + '"><circle cx="' + mx.toFixed(1) + '" cy="' + my.toFixed(1) + '" r="11"/>' +
+          '<text x="' + mx.toFixed(1) + '" y="' + (my + 5).toFixed(1) + '" text-anchor="middle">' + t + '</text></g>');
+      });
+    }
 
     // ---- esforços na treliça
     if (opt.truss) {
@@ -295,6 +318,13 @@
         out.push('<line class="dim" x1="' + rx + '" y1="' + Y(uy[0]) + '" x2="' + rx + '" y2="' + Y(uy[uy.length - 1]) + '"/>');
         for (let i = 1; i < uy.length; i++) { const my = (Y(uy[i - 1]) + Y(uy[i])) / 2; out.push(text(rx + 5, my + 4, f2(uy[i] - uy[i - 1]) + ' m', 'dim-lbl', 'start')); }
       }
+    }
+
+    if (opt.pick) {
+      model.members.forEach((m, k) => {
+        const a = model.nodes[m.i], b = model.nodes[m.j];
+        out.push('<line class="st-hit" data-k="' + k + '" x1="' + X(a.x).toFixed(1) + '" y1="' + Y(a.y).toFixed(1) + '" x2="' + X(b.x).toFixed(1) + '" y2="' + Y(b.y).toFixed(1) + '"><title>' + RM.memberName(model, k) + '</title></line>');
+      });
     }
 
     const title = opt.title ? '<text class="fig-title" x="12" y="22" text-anchor="start">' + esc(opt.title) + '</text>' : '';
