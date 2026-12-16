@@ -32,6 +32,7 @@
       document.documentElement.setAttribute('data-theme', nx);
       try { localStorage.setItem('rm-theme', nx); } catch (e) { /* ok */ }
     };
+    if (RM.initTools) RM.initTools(active);
     // destaque da seção na barra lateral
     const links = RM.$$('.side a[href^="#"]');
     if (links.length && 'IntersectionObserver' in window) {

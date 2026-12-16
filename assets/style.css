@@ -292,3 +292,34 @@ footer { color: var(--muted); font-size: .82rem; padding: 20px 0 0; }
 .sg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; font-size: .88rem; margin-top: 8px; }
 .sg-list div { padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; }
 .sg-list .ok { border-color: var(--ok); } .sg-list .bad { border-color: var(--neg); background: color-mix(in srgb, var(--neg) 8%, transparent); }
+
+/* ---- calculadora / fórmulas flutuantes ---- */
+#rmDock { position: fixed; right: 14px; bottom: 14px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#rmDock .dock-btns { display: flex; gap: 6px; order: 2; }
+#rmDock .dock-btns .btn { box-shadow: 0 2px 10px rgba(0,0,0,.18); background: var(--surface); }
+#rmDock .dock-panel { order: 1; width: min(400px, calc(100vw - 28px)); max-height: min(72vh, 640px); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.25); overflow: hidden; }
+#rmDock .dock-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+#rmDock .dock-tabs { display: flex; gap: 4px; }
+#rmDock .dock-tabs button, #rmDock .dock-x { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: .85rem; font-weight: 600; padding: 5px 9px; border-radius: 7px; cursor: pointer; }
+#rmDock .dock-tabs button.on { background: var(--accent-soft); color: var(--accent); }
+#rmDock .dock-body { padding: 10px; overflow: auto; }
+#rmDock input#cIn { width: 100%; box-sizing: border-box; font: 1rem var(--mono); padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+#rmDock input#cIn:focus { outline: 2px solid var(--accent); }
+.calc-hist { max-height: 220px; min-height: 60px; overflow: auto; margin-bottom: 8px; font-family: var(--mono); font-size: .86rem; }
+.calc-hist .ch { display: flex; justify-content: space-between; gap: 8px; padding: 3px 2px; border-bottom: 1px dashed var(--line); }
+.calc-hist .ce { color: var(--muted); overflow-wrap: anywhere; }
+.calc-hist .cr { appearance: none; border: 0; background: none; color: var(--ink); font: 600 .9rem var(--mono); cursor: pointer; white-space: nowrap; padding: 0; }
+.calc-hist .cr:hover { color: var(--accent); }
+.calc-hist .err .cr { color: var(--bad); font-weight: 400; white-space: normal; }
+.calc-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 6px; }
+.calc-keys button { appearance: none; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 6px; padding: 5px 0; font: .82rem var(--mono); cursor: pointer; }
+.calc-keys button:hover { border-color: var(--accent); }
+#rmDock select#fSel { width: 100%; margin-bottom: 8px; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+#rmDock textarea#nTxt { width: 100%; box-sizing: border-box; font: .9rem var(--mono); padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); margin-bottom: 6px; resize: vertical; }
+.fml-sec + .fml-sec { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.fml-sec ul, .fml-sec ol { margin: 4px 0; }
+details.fml { margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; background: var(--surface-2); }
+details.fml summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.tbl { border-collapse: collapse; width: 100%; margin: 6px 0; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; }
+@media print { #rmDock { display: none; } }

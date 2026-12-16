@@ -827,7 +827,7 @@
   /* prova resolvida (para a página da Final): enunciado, figura e resolução de cada item */
   RM.renderSolved = function (root, mode) {
     const exam = RM.buildExam(mode, 1);
-    root.innerHTML = exam.map((q, qi) => '<div class="solved"><h3>Questão ' + (qi + 1) + ' — ' + q.title + '</h3><p class="small muted">' + q.sub + '</p><p class="statement">' + q.statement + '</p>' + q.figA +
+    root.innerHTML = exam.map((q, qi) => '<div class="solved"><h3>Questão ' + (qi + 1) + ' — ' + q.title + '</h3><p class="small muted">' + q.sub + '</p><p class="statement">' + q.statement + '</p>' + (RM.formulaBox ? RM.formulaBox(q.kind) : '') + q.figA +
       '<details><summary>Ver resolução passo a passo (formato do gabarito)</summary>' +
       q.items.map((it) => '<div class="solitem"><h4>' + it.title + '</h4>' + (it.fields ? '<div class="note ok">' + it.fields.map((f) => f.lab + ' = <b>' + (Math.abs(f.v) >= 1e4 ? RM.sci(f.v) : small(f.v)) + '</b>').join(' &nbsp;·&nbsp; ') + '</div>' : '') + it.expl + '</div>').join('') +
       q.figC + '</details></div>').join('');
@@ -841,7 +841,7 @@
       '<p class="muted" style="margin-top:8px">' + (M.mixed ? 'Questões de <b>calcular</b>: digite os resultados (aceita 1,863e6 ou 1,863x10^6). Questões de <b>ache o erro</b>: marque se está correto ou qual é o erro. No fim, clique em <b>Corrigir prova</b>.' : M.calc ? 'Resolva no papel e digite os resultados (vírgula ou ponto; para números grandes use 1,863e6 ou 1,863x10^6). Tolerância de ~1,5%. No fim, clique em <b>Corrigir prova</b>.' : 'Para cada item, diga se está <b>correto</b> ou aponte <b>qual é o erro</b>. Na treliça, toque nas barras que estão <b>erradas</b>. No fim, clique em <b>Corrigir prova</b>.') + '</p></div>';
     exam.forEach((q, qi) => {
       h += '<div class="card" id="q' + qi + '"><div class="qhead"><h2>Questão ' + (qi + 1) + ' — ' + q.title + '</h2><span class="pill">' + F(q.pts, 1) + ' pontos</span></div>' +
-        '<p class="small muted">' + q.src + ' · ' + q.sub + '</p><p class="statement">' + q.statement + '</p>' +
+        '<p class="small muted">' + q.src + ' · ' + q.sub + '</p><p class="statement">' + q.statement + '</p>' + (RM.formulaBox ? RM.formulaBox(q.kind) : '') +
         q.figA + '<div style="margin-top:10px">' + q.figB + '</div>' +
         '<h3 style="margin-top:18px">' + (M.calc ? 'Suas respostas' : 'Sua avaliação') + '</h3>';
       q.items.forEach((it, ii) => {
